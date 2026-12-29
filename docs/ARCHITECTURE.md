@@ -53,6 +53,7 @@ Core primitives and utilities:
 Scene objects implementing the `Hit` trait:
 - `Sphere` - with UV mapping, motion blur support
 - `Quad` - arbitrary parallelogram defined by corner point and two edge vectors
+- `Triangle` - three vertices, facing the side that sees them counterclockwise
 - `List<NS, NQ>` - fixed-size collection of spheres and quads with bounding box
 - `HitRecord` - intersection data (point, normal, material, UV, t)
 

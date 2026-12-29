@@ -13,6 +13,7 @@ use spirv_std::num_traits::Float;
 /// of an uploaded type has to be valid.
 pub mod light_kind {
     pub const QUAD: u32 = 0;
+    pub const TRIANGLE: u32 = 1;
 }
 
 pub use rtx_mat::NOT_A_LIGHT;
@@ -73,6 +74,24 @@ impl Light {
             u: [u.x, u.y, u.z],
             kind: light_kind::QUAD,
             v: [v.x, v.y, v.z],
+            mat_kind: material.kind,
+            norm: [norm.x, norm.y, norm.z],
+            mat_index: material.index,
+        }
+    }
+
+    pub fn triangle(a: Point3, b: Point3, c: Point3, material: MaterialInfo) -> Self {
+        let ab = b - a;
+        let ac = c - a;
+        let cross = ab.cross(ac);
+        let norm = cross.normalize();
+
+        Self {
+            q: [a.x, a.y, a.z],
+            area: cross.length() / 2.,
+            u: [ab.x, ab.y, ab.z],
+            kind: light_kind::TRIANGLE,
+            v: [ac.x, ac.y, ac.z],
             mat_kind: material.kind,
             norm: [norm.x, norm.y, norm.z],
             mat_index: material.index,
@@ -160,7 +179,10 @@ impl<'a> Lights<'a> {
         let index = rand::rand_u32(state) as usize % self.count;
         let light = &self.lights[index];
 
-        let mut sample = quad_sample(light, state, from);
+        let mut sample = match light.kind {
+            light_kind::QUAD => quad_sample(light, state, from),
+            _ => triangle_sample(light, state, from),
+        };
 
         sample.index = index;
         sample.pdf /= self.count as F;
@@ -175,7 +197,14 @@ impl<'a> Lights<'a> {
             return 0.;
         }
 
-        quad_pdf(&self.lights[index], from, dir, dist) / self.count as F
+        let light = &self.lights[index];
+
+        let pdf = match light.kind {
+            light_kind::QUAD => quad_pdf(light, from, dir, dist),
+            _ => triangle_pdf(light, dir, dist),
+        };
+
+        pdf / self.count as F
     }
 }
 
@@ -212,6 +241,44 @@ fn quad_sample(light: &Light, state: &mut RandState, from: Point3) -> LightSampl
 /// The density `quad_sample` has for picking `dir`, which reaches the light at
 /// distance `dist`. Zero from behind the light or at a grazing angle.
 fn quad_pdf(light: &Light, _from: Point3, dir: Vec3, dist: F) -> F {
+    let cos_light = light.norm().dot(-dir);
+
+    if cos_light <= EPSILON_COS || light.area <= 0. {
+        return 0.;
+    }
+
+    dist * dist / (cos_light * light.area)
+}
+
+fn triangle_sample(light: &Light, state: &mut RandState, from: Point3) -> LightSample {
+    let mut u = rand::rand_f(state);
+    let mut v = rand::rand_f(state);
+
+    if u + v > 1. {
+        u = 1. - u;
+        v = 1. - v;
+    }
+
+    let to_light = vec(light.q) + u * vec(light.u) + v * vec(light.v) - from;
+
+    let dist = to_light.length();
+    if dist <= 0. {
+        return LightSample::default();
+    }
+
+    let dir = to_light / dist;
+
+    LightSample {
+        dir,
+        dist,
+        pdf: triangle_pdf(light, dir, dist),
+        index: 0,
+        u,
+        v,
+    }
+}
+
+fn triangle_pdf(light: &Light, dir: Vec3, dist: F) -> F {
     let cos_light = light.norm().dot(-dir);
 
     if cos_light <= EPSILON_COS || light.area <= 0. {

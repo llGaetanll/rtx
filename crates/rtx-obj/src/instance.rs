@@ -18,6 +18,7 @@ use spirv_std::num_traits::Float;
 pub mod primitive_kind {
     pub const SPHERE: u32 = 0;
     pub const QUAD: u32 = 1;
+    pub const TRIANGLE: u32 = 2;
 }
 
 /// A unit primitive placed in the world by a transform.
@@ -88,6 +89,10 @@ impl Instance {
         let mut max = Vec3::splat(F::NEG_INFINITY);
 
         for corner in 0..8 {
+            if self.kind == primitive_kind::TRIANGLE && corner & 3 == 3 {
+                continue;
+            }
+
             let p = transform.transform_point3(Vec3::new(
                 if corner & 1 == 0 { lo.x } else { hi.x },
                 if corner & 2 == 0 { lo.y } else { hi.y },
@@ -123,6 +128,21 @@ impl Instance {
             q.extend(1.0),
         );
         Self::new(primitive_kind::QUAD, xform * basis, material)
+    }
+
+    pub fn triangle(a: Point3, b: Point3, c: Point3, material: MaterialInfo) -> Self {
+        let ab = b - a;
+        let ac = c - a;
+        let normal = ab.cross(ac).normalize();
+
+        let transform = Mat4::from_cols(
+            ab.extend(0.0),
+            ac.extend(0.0),
+            normal.extend(0.0),
+            a.extend(1.0),
+        );
+
+        Self::new(primitive_kind::TRIANGLE, transform, material)
     }
 }
 
@@ -231,6 +251,32 @@ pub fn hit_unit_quad(ray: &Ray, t_int: &mut Range<F>, rec: &mut HitRecord) -> bo
     rec.v = beta;
     rec.p = intersect;
     rec.norm = normal;
+
+    true
+}
+
+pub fn hit_unit_triangle(ray: &Ray, t_int: &mut Range<F>, rec: &mut HitRecord) -> bool {
+    const EPSILON: F = 1e-8;
+
+    if ray.dir().z.abs() < EPSILON {
+        return false;
+    }
+
+    let t = -ray.orig().z / ray.dir().z;
+    if !t_int.contains(&t) {
+        return false;
+    }
+
+    let p = ray.at(t);
+    if p.x < 0.0 || p.y < 0.0 || p.x + p.y > 1.0 {
+        return false;
+    }
+
+    rec.t = t;
+    rec.u = p.x;
+    rec.v = p.y;
+    rec.p = p;
+    rec.norm = Vec3::Z;
 
     true
 }

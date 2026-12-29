@@ -7,7 +7,7 @@
    - [x] Implement `emitted()` dispatch in `MaterialTable` (currently a `todo!()`)
    - [x] Fix `ray_color` in `cam.rs` to accumulate emission with throughput
    - [x] Create test scene with emissive quad (Cornell box)
-2. [x] Quads (axis-aligned and arbitrary)
+2. [x] Quads (axis-aligned and arbitrary) and triangles
 3. [x] Transforms (translate, rotate, scale)
 4. [x] Finish Cornell box scene - add the two rotated boxes inside
    - Reference: `ray-tracing-in-one-weekend/src/main.rs:cornell_box`

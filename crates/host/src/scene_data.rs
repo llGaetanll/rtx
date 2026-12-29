@@ -102,6 +102,17 @@ impl SceneData {
         self.instances.push(instance);
     }
 
+    fn triangle(&mut self, a: Point3, b: Point3, c: Point3, material: MaterialInfo) {
+        let mut instance = Instance::triangle(a, b, c, material);
+
+        if material.kind == material_kind::DIFFUSE_LIGHT {
+            self.lights.push(Light::triangle(a, b, c, material));
+            instance.light_index = (self.lights.len() - 1) as u32;
+        }
+
+        self.instances.push(instance);
+    }
+
     /// Add an emitting material of a solid color.
     fn diffuse_light(&mut self, color: Color) -> MaterialInfo {
         let tex = self.solid(color);
@@ -154,6 +165,12 @@ enum ObjectDef {
         u: [f32; 3],
         v: [f32; 3],
     },
+    Triangle {
+        #[serde(default)]
+        name: Option<String>,
+        material: String,
+        vertices: [[f32; 3]; 3],
+    },
     Box {
         #[serde(default)]
         name: Option<String>,
@@ -175,6 +192,7 @@ impl ObjectDef {
         match self {
             Self::Sphere { material, .. }
             | Self::Quad { material, .. }
+            | Self::Triangle { material, .. }
             | Self::Box { material, .. } => material,
         }
     }
@@ -184,6 +202,7 @@ impl ObjectDef {
         let (kind, name) = match self {
             Self::Sphere { name, .. } => ("sphere", name),
             Self::Quad { name, .. } => ("quad", name),
+            Self::Triangle { name, .. } => ("triangle", name),
             Self::Box { name, .. } => ("box", name),
         };
 
@@ -279,7 +298,7 @@ fn build(file: &SceneFile) -> Result<SceneData, Box<dyn Error>> {
                 if material.kind == material_kind::DIFFUSE_LIGHT {
                     return Err(format!(
                         "{} is an emissive sphere, which cannot be sampled as a light yet. \
-                         Only quads and boxes can emit.",
+                         Only quads, triangles and boxes can emit.",
                         object.label(index)
                     )
                     .into());
@@ -298,6 +317,17 @@ fn build(file: &SceneFile) -> Result<SceneData, Box<dyn Error>> {
                     .into());
                 }
                 scene.quad(point(corner), u, v, material);
+            }
+            ObjectDef::Triangle { vertices, .. } => {
+                let [a, b, c] = vertices.map(point);
+                if (b - a).cross(c - a).length_squared() == 0.0 {
+                    return Err(format!(
+                        "{} has its vertices in a line, so it has no surface",
+                        object.label(index)
+                    )
+                    .into());
+                }
+                scene.triangle(a, b, c, material);
             }
             ObjectDef::Box {
                 min,
@@ -446,6 +476,35 @@ mod tests {
         "#;
 
         assert!(parse(source).is_err());
+    }
+
+    const ONE_TRIANGLE: &str = r#"
+        background = [0.0, 0.0, 0.0]
+        [materials.glow]
+        type = "diffuse_light"
+        color = [4.0, 4.0, 4.0]
+        [[objects]]
+        type = "triangle"
+        material = "glow"
+        vertices = [[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 3.0, 0.0]]
+    "#;
+
+    #[test]
+    fn an_emissive_triangle_becomes_one_light() {
+        let scene = parse(ONE_TRIANGLE).unwrap();
+
+        assert_eq!(scene.instances.len(), 1);
+        assert_eq!(scene.instances[0].light_index, 0);
+        assert_eq!(scene.lights.len(), 1);
+        assert_eq!(scene.lights[0].area, 3.0);
+        assert_eq!(scene.lights[0].norm(), Vec3::Z);
+    }
+
+    #[test]
+    fn a_degenerate_triangle_is_rejected() {
+        let source = ONE_TRIANGLE.replace("[0.0, 3.0, 0.0]", "[4.0, 0.0, 0.0]");
+
+        assert!(parse(&source).is_err());
     }
 
     #[test]

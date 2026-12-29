@@ -9,6 +9,7 @@ use crate::Instance;
 use crate::bvh;
 use crate::hit_unit_quad;
 use crate::hit_unit_sphere;
+use crate::hit_unit_triangle;
 use crate::primitive_kind;
 use crate::transform_hit_to_world;
 use crate::transform_ray_to_object;
@@ -51,7 +52,8 @@ impl<'a> Scene<'a> {
 
                 let hit = match inst.kind {
                     primitive_kind::SPHERE => hit_unit_sphere(&obj_ray, &mut range, &mut obj_rec),
-                    _ => hit_unit_quad(&obj_ray, &mut range, &mut obj_rec),
+                    primitive_kind::QUAD => hit_unit_quad(&obj_ray, &mut range, &mut obj_rec),
+                    _ => hit_unit_triangle(&obj_ray, &mut range, &mut obj_rec),
                 };
 
                 if hit {
@@ -90,11 +92,10 @@ impl Hit for Scene<'_> {
                 let mut obj_rec = HitRecord::default();
                 let mut range = Range::new(t_int.start, closest);
 
-                // Keep this to two arms: a third slowed the whole tracer by 18% on the
-                // Cornell box.
                 let hit = match inst.kind {
                     primitive_kind::SPHERE => hit_unit_sphere(&obj_ray, &mut range, &mut obj_rec),
-                    _ => hit_unit_quad(&obj_ray, &mut range, &mut obj_rec),
+                    primitive_kind::QUAD => hit_unit_quad(&obj_ray, &mut range, &mut obj_rec),
+                    _ => hit_unit_triangle(&obj_ray, &mut range, &mut obj_rec),
                 };
 
                 if hit {

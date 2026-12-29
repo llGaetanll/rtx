@@ -1,0 +1,17 @@
+type = "image"
+
+[camera]
+position = [0.0, 3.2, 9.0]
+look_at = [0.0, 1.0, 0.0]
+vup = [0.0, 1.0, 0.0]
+fov = 38.0
+defocus_angle = 0.0
+focus_dist = 9.0
+
+[quality]
+samples = 500
+bounces = 20
+
+[output]
+width = 1280
+height = 720

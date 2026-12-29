@@ -7,6 +7,7 @@ use rtx_obj::Scene;
 use rtx_obj::bvh;
 use rtx_obj::hit_unit_quad;
 use rtx_obj::hit_unit_sphere;
+use rtx_obj::hit_unit_triangle;
 use rtx_obj::primitive_kind;
 use rtx_obj::transform_hit_to_world;
 use rtx_obj::transform_ray_to_object;
@@ -28,7 +29,9 @@ fn scan(instances: &[Instance], ray: &Ray, t_int: &Range<F>) -> Option<HitRecord
 
         let hit = match inst.kind {
             primitive_kind::SPHERE => hit_unit_sphere(&obj_ray, &mut range, &mut obj_rec),
-            _ => hit_unit_quad(&obj_ray, &mut range, &mut obj_rec),
+            primitive_kind::QUAD => hit_unit_quad(&obj_ray, &mut range, &mut obj_rec),
+            primitive_kind::TRIANGLE => hit_unit_triangle(&obj_ray, &mut range, &mut obj_rec),
+            kind => panic!("unknown primitive kind {kind}"),
         };
 
         if hit {
@@ -56,7 +59,11 @@ fn scene(seed: u32, count: usize) -> Vec<Instance> {
                 let u = Vec3::new(coord(&mut state), coord(&mut state), coord(&mut state));
                 let v = Vec3::new(coord(&mut state), coord(&mut state), coord(&mut state));
 
-                Instance::quad(centre, u, v, material)
+                if i % 2 == 0 {
+                    Instance::quad(centre, u, v, material)
+                } else {
+                    Instance::triangle(centre, centre + u, centre + v, material)
+                }
             } else {
                 let radius = rand::rand_f_range(&mut state, Range::new(0.2, 1.5));
 

@@ -110,11 +110,13 @@ on an object is documentation; nothing looks it up.
 |------|--------|
 | `sphere` | `center`, `radius` |
 | `quad` | `corner`, `u`, `v` |
+| `triangle` | `vertices`, a list of three points |
 | `box` | `min`, `max`, optional `rotate_y` (degrees), optional `translate` |
 
 A quad is a corner and the two edge vectors leading away from it, so it is any
 parallelogram rather than only an axis aligned rectangle; the order of `u` and
-`v` decides which way it faces. A box expands to six quads, with `rotate_y`
+`v` decides which way it faces. A triangle faces whoever sees its vertices in
+counterclockwise order. A box expands to six quads, with `rotate_y`
 applied first about the origin and `translate` afterwards.
 
 ## Config Format

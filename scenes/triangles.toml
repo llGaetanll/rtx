@@ -1,0 +1,144 @@
+background = [0.05, 0.07, 0.1]
+
+[materials.floor]
+type = "lambertian"
+color = [0.73, 0.73, 0.73]
+
+[materials.red]
+type = "lambertian"
+color = [0.8, 0.2, 0.15]
+
+[materials.gold]
+type = "metal"
+color = [0.9, 0.7, 0.35]
+fuzz = 0.05
+
+[materials.glass]
+type = "dielectric"
+ior = 1.5
+
+[materials.light]
+type = "diffuse_light"
+color = [14.0, 13.0, 11.0]
+
+[[objects]]
+name = "floor"
+type = "quad"
+material = "floor"
+corner = [-10.0, 0.0, 10.0]
+u = [20.0, 0.0, 0.0]
+v = [0.0, 0.0, -20.0]
+
+[[objects]]
+name = "matte pyramid side 1"
+type = "triangle"
+material = "red"
+vertices = [[-3.7, 0.0, 0.6000000000000001], [-1.5, 0.0, 0.6000000000000001], [-2.6, 2.2, -0.5]]
+
+[[objects]]
+name = "matte pyramid side 2"
+type = "triangle"
+material = "red"
+vertices = [[-1.5, 0.0, 0.6000000000000001], [-1.5, 0.0, -1.6], [-2.6, 2.2, -0.5]]
+
+[[objects]]
+name = "matte pyramid side 3"
+type = "triangle"
+material = "red"
+vertices = [[-1.5, 0.0, -1.6], [-3.7, 0.0, -1.6], [-2.6, 2.2, -0.5]]
+
+[[objects]]
+name = "matte pyramid side 4"
+type = "triangle"
+material = "red"
+vertices = [[-3.7, 0.0, -1.6], [-3.7, 0.0, 0.6000000000000001], [-2.6, 2.2, -0.5]]
+
+[[objects]]
+name = "matte pyramid base 1"
+type = "triangle"
+material = "red"
+vertices = [[-3.7, 0.0, 0.6000000000000001], [-1.5, 0.0, -1.6], [-1.5, 0.0, 0.6000000000000001]]
+
+[[objects]]
+name = "matte pyramid base 2"
+type = "triangle"
+material = "red"
+vertices = [[-3.7, 0.0, 0.6000000000000001], [-3.7, 0.0, -1.6], [-1.5, 0.0, -1.6]]
+
+[[objects]]
+name = "glass pyramid side 1"
+type = "triangle"
+material = "glass"
+vertices = [[-1.0, 0.01, 2.0], [1.0, 0.01, 2.0], [0.0, 1.81, 1.0]]
+
+[[objects]]
+name = "glass pyramid side 2"
+type = "triangle"
+material = "glass"
+vertices = [[1.0, 0.01, 2.0], [1.0, 0.01, 0.0], [0.0, 1.81, 1.0]]
+
+[[objects]]
+name = "glass pyramid side 3"
+type = "triangle"
+material = "glass"
+vertices = [[1.0, 0.01, 0.0], [-1.0, 0.01, 0.0], [0.0, 1.81, 1.0]]
+
+[[objects]]
+name = "glass pyramid side 4"
+type = "triangle"
+material = "glass"
+vertices = [[-1.0, 0.01, 0.0], [-1.0, 0.01, 2.0], [0.0, 1.81, 1.0]]
+
+[[objects]]
+name = "glass pyramid base 1"
+type = "triangle"
+material = "glass"
+vertices = [[-1.0, 0.01, 2.0], [1.0, 0.01, 0.0], [1.0, 0.01, 2.0]]
+
+[[objects]]
+name = "glass pyramid base 2"
+type = "triangle"
+material = "glass"
+vertices = [[-1.0, 0.01, 2.0], [-1.0, 0.01, 0.0], [1.0, 0.01, 0.0]]
+
+[[objects]]
+name = "metal pyramid side 1"
+type = "triangle"
+material = "gold"
+vertices = [[1.4000000000000001, 0.0, 0.3999999999999999], [3.8, 0.0, 0.3999999999999999], [2.6, 2.6, -0.8]]
+
+[[objects]]
+name = "metal pyramid side 2"
+type = "triangle"
+material = "gold"
+vertices = [[3.8, 0.0, 0.3999999999999999], [3.8, 0.0, -2.0], [2.6, 2.6, -0.8]]
+
+[[objects]]
+name = "metal pyramid side 3"
+type = "triangle"
+material = "gold"
+vertices = [[3.8, 0.0, -2.0], [1.4000000000000001, 0.0, -2.0], [2.6, 2.6, -0.8]]
+
+[[objects]]
+name = "metal pyramid side 4"
+type = "triangle"
+material = "gold"
+vertices = [[1.4000000000000001, 0.0, -2.0], [1.4000000000000001, 0.0, 0.3999999999999999], [2.6, 2.6, -0.8]]
+
+[[objects]]
+name = "metal pyramid base 1"
+type = "triangle"
+material = "gold"
+vertices = [[1.4000000000000001, 0.0, 0.3999999999999999], [3.8, 0.0, -2.0], [3.8, 0.0, 0.3999999999999999]]
+
+[[objects]]
+name = "metal pyramid base 2"
+type = "triangle"
+material = "gold"
+vertices = [[1.4000000000000001, 0.0, 0.3999999999999999], [1.4000000000000001, 0.0, -2.0], [3.8, 0.0, -2.0]]
+
+[[objects]]
+name = "light"
+type = "triangle"
+material = "light"
+vertices = [[-2.0, 6.0, -1.5], [2.0, 6.0, -1.5], [0.0, 6.0, 2.0]]
