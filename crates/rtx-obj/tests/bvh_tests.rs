@@ -9,7 +9,6 @@ use rtx_obj::hit_unit_quad;
 use rtx_obj::hit_unit_sphere;
 use rtx_obj::hit_unit_triangle;
 use rtx_obj::primitive_kind;
-use rtx_obj::transform_hit_to_world;
 use rtx_obj::transform_ray_to_object;
 use rtx_prim::F;
 use rtx_prim::Point3;
@@ -18,32 +17,23 @@ use rtx_prim::Ray;
 use rtx_prim::Vec3;
 use rtx_prim::rand;
 
-fn scan(instances: &[Instance], ray: &Ray, t_int: &Range<F>) -> Option<HitRecord> {
-    let mut best: Option<HitRecord> = None;
+fn scan(instances: &[Instance], ray: &Ray, t_int: &Range<F>) -> Option<F> {
     let mut closest = t_int.end;
+    let mut found = false;
 
     for inst in instances {
-        let obj_ray = transform_ray_to_object(ray, &inst.inv_transform);
-        let mut obj_rec = HitRecord::default();
-        let mut range = Range::new(t_int.start, closest);
+        let ray = transform_ray_to_object(ray, &inst.inv_transform);
+        let range = Range::new(t_int.start, closest);
 
-        let hit = match inst.kind {
-            primitive_kind::SPHERE => hit_unit_sphere(&obj_ray, &mut range, &mut obj_rec),
-            primitive_kind::QUAD => hit_unit_quad(&obj_ray, &mut range, &mut obj_rec),
-            primitive_kind::TRIANGLE => hit_unit_triangle(&obj_ray, &mut range, &mut obj_rec),
+        found |= match inst.kind {
+            primitive_kind::SPHERE => hit_unit_sphere(&ray, &range, &mut closest),
+            primitive_kind::QUAD => hit_unit_quad(&ray, &range, &mut closest),
+            primitive_kind::TRIANGLE => hit_unit_triangle(&ray, &range, &mut closest),
             kind => panic!("unknown primitive kind {kind}"),
         };
-
-        if hit {
-            transform_hit_to_world(&mut obj_rec, &inst.inv_transform, ray);
-            obj_rec.mat = inst.material;
-            obj_rec.light_index = inst.light_index;
-            closest = obj_rec.t;
-            best = Some(obj_rec);
-        }
     }
 
-    best
+    found.then_some(closest)
 }
 
 fn scene(seed: u32, count: usize) -> Vec<Instance> {
@@ -105,7 +95,7 @@ fn the_tree_finds_what_the_scan_finds() {
                 Some(expected) => {
                     assert!(found, "{count} instances, ray {n}: tree missed a hit");
                     assert_eq!(
-                        rec.t, expected.t,
+                        rec.t, expected,
                         "{count} instances, ray {n}: tree found a different surface"
                     );
                 }

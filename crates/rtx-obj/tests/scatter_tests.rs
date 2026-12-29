@@ -1,14 +1,14 @@
 use std::f32::consts::FRAC_1_SQRT_2;
 
 use rtx_mat::Dielectric;
+use rtx_mat::Hit;
 use rtx_mat::HitRecord;
 use rtx_mat::Lambertian;
 use rtx_mat::Material;
 use rtx_mat::Metal;
 use rtx_obj::Instance;
-use rtx_obj::hit_unit_sphere;
-use rtx_obj::transform_hit_to_world;
-use rtx_obj::transform_ray_to_object;
+use rtx_obj::Scene;
+use rtx_obj::bvh;
 use rtx_prim::Color;
 use rtx_prim::Range;
 use rtx_prim::Ray;
@@ -19,17 +19,15 @@ use rtx_tex::TextureInfo;
 use rtx_tex::TextureTable;
 
 fn hit_instance(instance: &Instance, ray: &Ray) -> Option<HitRecord> {
-    let obj_ray = transform_ray_to_object(ray, &instance.inv_transform);
+    let mut instances = vec![*instance];
+    let nodes = bvh::build(&mut instances);
 
     let mut rec = HitRecord::default();
     let mut t_range = Range::new(0.001, f32::MAX);
 
-    if hit_unit_sphere(&obj_ray, &mut t_range, &mut rec) {
-        transform_hit_to_world(&mut rec, &instance.inv_transform, ray);
-        Some(rec)
-    } else {
-        None
-    }
+    Scene::new(&instances, &nodes)
+        .hit(ray, &mut t_range, &mut rec)
+        .then_some(rec)
 }
 
 fn approx_eq(a: Vec3, b: Vec3, epsilon: f32) -> bool {

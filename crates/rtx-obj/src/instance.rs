@@ -175,9 +175,7 @@ pub fn box_quads(a: Point3, b: Point3, xform: Mat4) -> [(Point3, Vec3, Vec3); 6]
     ]
 }
 
-/// Test a ray against the unit sphere at the origin. On a hit, `rec` holds the point,
-/// normal and surface coordinates in object space.
-pub fn hit_unit_sphere(ray: &Ray, t_int: &mut Range<F>, rec: &mut HitRecord) -> bool {
+pub fn hit_unit_sphere(ray: &Ray, t_int: &Range<F>, t: &mut F) -> bool {
     let oc: Vec3 = -ray.orig();
 
     let a = ray.dir().length_squared();
@@ -199,86 +197,77 @@ pub fn hit_unit_sphere(ray: &Ray, t_int: &mut Range<F>, rec: &mut HitRecord) -> 
         }
     }
 
-    let t = root;
-    let p = ray.at(t);
-    let norm = p;
+    *t = root;
 
+    true
+}
+
+pub fn unit_sphere_surface(p: Point3, rec: &mut HitRecord) {
     let theta = (-p.y).acos();
     let phi = (-p.z).atan2(p.x) + PI;
-    let u = phi / (2.0 * PI);
-    let v = theta / PI;
 
-    rec.t = t;
-    rec.u = u;
-    rec.v = v;
-    rec.p = p;
-    rec.norm = norm;
-
-    true
+    rec.u = phi / (2.0 * PI);
+    rec.v = theta / PI;
+    rec.norm = p;
 }
 
-/// Test a ray against the unit square in the XY plane, with corners at the origin and
-/// (1, 1, 0). On a hit, `rec` holds the point, normal and surface coordinates in
-/// object space.
-pub fn hit_unit_quad(ray: &Ray, t_int: &mut Range<F>, rec: &mut HitRecord) -> bool {
-    const EPSILON: F = 1e-8;
-
-    let normal = Vec3::new(0.0, 0.0, 1.0);
-    let denom = normal.dot(ray.dir());
-
-    if denom.abs() < EPSILON {
-        return false;
-    }
-
-    let t = -ray.orig().z / denom;
-    if !t_int.contains(&t) {
-        return false;
-    }
-
-    let intersect = ray.at(t);
-
-    let alpha = intersect.x;
-    let beta = intersect.y;
-
-    // rust-gpu cannot compile `RangeInclusive::contains`.
-    #[allow(clippy::manual_range_contains)]
-    if alpha < 0.0 || alpha > 1.0 || beta < 0.0 || beta > 1.0 {
-        return false;
-    }
-
-    rec.t = t;
-    rec.u = alpha;
-    rec.v = beta;
-    rec.p = intersect;
-    rec.norm = normal;
-
-    true
-}
-
-pub fn hit_unit_triangle(ray: &Ray, t_int: &mut Range<F>, rec: &mut HitRecord) -> bool {
+pub fn hit_unit_quad(ray: &Ray, t_int: &Range<F>, t: &mut F) -> bool {
     const EPSILON: F = 1e-8;
 
     if ray.dir().z.abs() < EPSILON {
         return false;
     }
 
-    let t = -ray.orig().z / ray.dir().z;
-    if !t_int.contains(&t) {
+    let plane_t = -ray.orig().z / ray.dir().z;
+    if !t_int.contains(&plane_t) {
         return false;
     }
 
-    let p = ray.at(t);
+    let p = ray.at(plane_t);
+
+    // rust-gpu cannot compile `RangeInclusive::contains`.
+    #[allow(clippy::manual_range_contains)]
+    if p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0 {
+        return false;
+    }
+
+    *t = plane_t;
+
+    true
+}
+
+pub fn unit_quad_surface(p: Point3, rec: &mut HitRecord) {
+    rec.u = p.x;
+    rec.v = p.y;
+    rec.norm = Vec3::Z;
+}
+
+pub fn hit_unit_triangle(ray: &Ray, t_int: &Range<F>, t: &mut F) -> bool {
+    const EPSILON: F = 1e-8;
+
+    if ray.dir().z.abs() < EPSILON {
+        return false;
+    }
+
+    let plane_t = -ray.orig().z / ray.dir().z;
+    if !t_int.contains(&plane_t) {
+        return false;
+    }
+
+    let p = ray.at(plane_t);
     if p.x < 0.0 || p.y < 0.0 || p.x + p.y > 1.0 {
         return false;
     }
 
-    rec.t = t;
-    rec.u = p.x;
-    rec.v = p.y;
-    rec.p = p;
-    rec.norm = Vec3::Z;
+    *t = plane_t;
 
     true
+}
+
+pub fn unit_triangle_surface(p: Point3, rec: &mut HitRecord) {
+    rec.u = p.x;
+    rec.v = p.y;
+    rec.norm = Vec3::Z;
 }
 
 /// A world space ray in object space. Its direction is not normalized, so `t` means

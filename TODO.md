@@ -103,8 +103,11 @@
 
    - [ ] Front to back traversal. The walk visits children in build order, so the
          closest hit so far shrinks slowly and boxes a better order would cull get
-         tested anyway. Needs a stack, which costs the registers the stackless walk
-         was chosen to save, so it is worth measuring rather than assuming
+         tested anyway. Two versions were measured. A stack made the Cornell box 11%
+         slower and two_spheres 39%, and left meshes about even. Storing the tree
+         in eight orders, one per octant of ray direction, keeps the walk stackless
+         and made vertex_cubes 9% faster and a mesh of 36k triangles 4%, but the
+         Cornell box 5% slower, for eight times the node memory
    - [ ] Spatial splits (SBVH). The one partitioning idea left, and the only one
          that addresses the Cornell box: a huge thin wall's box overlaps everything,
          and no object partition can separate what overlaps. Splits a primitive's

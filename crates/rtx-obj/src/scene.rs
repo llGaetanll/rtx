@@ -14,6 +14,11 @@ use crate::hit_unit_triangle;
 use crate::primitive_kind;
 use crate::transform_hit_to_world;
 use crate::transform_ray_to_object;
+use crate::unit_quad_surface;
+use crate::unit_sphere_surface;
+use crate::unit_triangle_surface;
+
+const NONE: usize = u32::MAX as usize;
 
 /// The surfaces of a scene and the hierarchy used to search them.
 #[derive(Default)]
@@ -43,22 +48,37 @@ impl<'a> Scene<'a> {
         }
     }
 
-    fn hit_primitive(
-        &self,
-        kind: u32,
-        ray: &Ray,
-        t_int: &mut Range<F>,
-        rec: &mut HitRecord,
-    ) -> bool {
-        if self.primitives.admits(primitive_kind::SPHERE, kind) {
-            hit_unit_sphere(ray, t_int, rec)
-        } else if self.primitives.admits(primitive_kind::QUAD, kind) {
-            hit_unit_quad(ray, t_int, rec)
-        } else if self.primitives.admits(primitive_kind::TRIANGLE, kind) {
-            hit_unit_triangle(ray, t_int, rec)
+    fn hit_instance(&self, index: usize, ray: &Ray, t_int: &Range<F>, t: &mut F) -> bool {
+        let inst = &self.instances[index];
+        let ray = transform_ray_to_object(ray, &inst.inv_transform);
+
+        if self.primitives.admits(primitive_kind::SPHERE, inst.kind) {
+            hit_unit_sphere(&ray, t_int, t)
+        } else if self.primitives.admits(primitive_kind::QUAD, inst.kind) {
+            hit_unit_quad(&ray, t_int, t)
+        } else if self.primitives.admits(primitive_kind::TRIANGLE, inst.kind) {
+            hit_unit_triangle(&ray, t_int, t)
         } else {
             false
         }
+    }
+
+    fn surface(&self, index: usize, ray: &Ray, t: F, rec: &mut HitRecord) {
+        let inst = &self.instances[index];
+        let p = transform_ray_to_object(ray, &inst.inv_transform).at(t);
+
+        if self.primitives.admits(primitive_kind::SPHERE, inst.kind) {
+            unit_sphere_surface(p, rec);
+        } else if self.primitives.admits(primitive_kind::QUAD, inst.kind) {
+            unit_quad_surface(p, rec);
+        } else if self.primitives.admits(primitive_kind::TRIANGLE, inst.kind) {
+            unit_triangle_surface(p, rec);
+        }
+
+        rec.t = t;
+        rec.mat = inst.material;
+        rec.light_index = inst.light_index;
+        transform_hit_to_world(rec, &inst.inv_transform, ray);
     }
 
     /// Whether anything lies along the ray within `range`. Cheaper than `hit`, since it
@@ -77,15 +97,9 @@ impl<'a> Scene<'a> {
             }
 
             for i in 0..current.count as usize {
-                let inst = &self.instances[current.first as usize + i];
+                let index = current.first as usize + i;
 
-                let obj_ray = transform_ray_to_object(ray, &inst.inv_transform);
-                let mut obj_rec = HitRecord::default();
-                let mut range = *range;
-
-                let hit = self.hit_primitive(inst.kind, &obj_ray, &mut range, &mut obj_rec);
-
-                if hit {
+                if self.hit_instance(index, ray, range, &mut 0.) {
                     return true;
                 }
             }
@@ -99,7 +113,7 @@ impl<'a> Scene<'a> {
 
 impl Hit for Scene<'_> {
     fn hit(&self, ray: &Ray, t_int: &mut Range<F>, rec: &mut HitRecord) -> bool {
-        let mut hit_anything = false;
+        let mut nearest = NONE;
         let mut closest = t_int.end;
 
         let inv_dir = bvh::inv_dir(ray.dir());
@@ -115,27 +129,23 @@ impl Hit for Scene<'_> {
             }
 
             for i in 0..current.count as usize {
-                let inst = &self.instances[current.first as usize + i];
+                let index = current.first as usize + i;
+                let range = Range::new(t_int.start, closest);
 
-                let obj_ray = transform_ray_to_object(ray, &inst.inv_transform);
-                let mut obj_rec = HitRecord::default();
-                let mut range = Range::new(t_int.start, closest);
-
-                let hit = self.hit_primitive(inst.kind, &obj_ray, &mut range, &mut obj_rec);
-
-                if hit {
-                    hit_anything = true;
-                    transform_hit_to_world(&mut obj_rec, &inst.inv_transform, ray);
-                    obj_rec.mat = inst.material;
-                    obj_rec.light_index = inst.light_index;
-                    closest = obj_rec.t;
-                    *rec = obj_rec;
+                if self.hit_instance(index, ray, &range, &mut closest) {
+                    nearest = index;
                 }
             }
 
             node += 1;
         }
 
-        hit_anything
+        if nearest == NONE {
+            return false;
+        }
+
+        self.surface(nearest, ray, closest, rec);
+
+        true
     }
 }
