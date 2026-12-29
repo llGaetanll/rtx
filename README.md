@@ -36,13 +36,24 @@ Cameras live in configs, which come in two kinds:
 Neither file names the other. Every command takes both as paths:
 
 ```sh
-cargo run --release -- render --scene scenes/cornell_box.toml --config configs/image/cornell_box.toml
+cargo run --release -- render --scene projects/cornell_box/scene.toml --config projects/cornell_box/final.toml
 ```
 
-The scenes and configs that come with the repository live in `scenes/`,
-`configs/image/` and `configs/video/`, but that is a convention: nothing
-resolves a name against those directories, so a scene and a config can live
-anywhere and any camera can be pointed at any scene.
+The ones that come with the repository are kept one project per directory:
+
+```
+projects/mirror_room/
+  scene.toml     what exists
+  final.toml     image config at full quality
+  draft.toml     image config for quick iterations, where there is one
+  bench.toml     video config, for the scenes that are benchmarked
+  generate.py    writes the files above, for the scenes that are generated
+  renders/       drafts, not tracked
+renders/         final renders, not tracked
+```
+
+That is a convention: nothing resolves a name against those directories, so a
+scene and a config can live anywhere and any camera can be pointed at any scene.
 
 See [docs/tasks/scene-definitions.md](docs/tasks/scene-definitions.md) for both
 formats.
@@ -54,7 +65,7 @@ formats.
 Open a window and fly around a scene, starting from an image config's camera.
 
 ```sh
-cargo run --release -- live -s scenes/cornell_box.toml -c configs/image/cornell_box.toml
+cargo run --release -- live -s projects/cornell_box/scene.toml -c projects/cornell_box/final.toml
 ```
 
 Controls:
@@ -65,11 +76,12 @@ Controls:
 
 ### `render` - High-quality still images
 
-Render a single image, accumulating samples over many passes. Output is saved to
-`renders/<config>-<timestamp>.png`, named after the config file.
+Render a single image, accumulating samples over many passes. `--output` says
+which PNG file to save it to, replacing any that is there. Without it the image
+goes to `renders/<label>-<timestamp>.png`, with the label from the config.
 
 ```sh
-cargo run --release -- render -s scenes/cornell_box.toml -c configs/image/cornell_box.toml
+cargo run --release -- render -s projects/cornell_box/scene.toml -c projects/cornell_box/final.toml -o renders/cornell_box.png
 ```
 
 Pass `--preview` to watch the image accumulate in a window. The window shows a
@@ -84,11 +96,12 @@ and do not change the picture: the same config renders identically however many
 tiles it happens to be cut into. Setting `RTX_MAX_TILE` to a small number forces
 tiling on an image that would not otherwise need it, which is how that is tested.
 
-A config holds the camera, the quality and the output size. Every setting is
+A config holds a label, the camera, the quality and the output size. Every setting is
 required - the shader has no defaults of its own:
 
 ```toml
 type = "image"
+label = "cornell_box"  # names the output when no path is given
 
 [camera]
 position = [278.0, 278.0, -800.0]
@@ -115,12 +128,13 @@ an ETA.
 
 ### `bench` - Performance benchmarking
 
-Run benchmarks with an animated camera path. Results are saved to `bench/results/<git-sha>/<timestamp>-<name>.jsonl`.
+Run benchmarks with an animated camera path. Results are saved to `bench/results/<git-sha>/<timestamp>-<label>.jsonl`,
+with the label from the config.
 
 Run a specific benchmark:
 
 ```sh
-cargo run --release -- bench -s scenes/two_spheres.toml -c configs/video/two_spheres.toml
+cargo run --release -- bench -s projects/two_spheres/scene.toml -c projects/two_spheres/bench.toml
 ```
 
 Run every benchmark listed in `bench.toml`, which is where a benchmark camera is

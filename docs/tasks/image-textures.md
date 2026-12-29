@@ -89,5 +89,5 @@ it the earth appears twice in the buffer the moment a scene has two globes.
 
 1. A quad with a small test image, unfiltered. Wrong `v` convention and wrong
    stride both show immediately here and nowhere else as clearly.
-2. Bilinear, then the book's earth sphere as `scenes/earth.toml`. The seam at
+2. Bilinear, then the book's earth sphere as `projects/earth/scene.toml`. The seam at
    `u = 0` and the poles are where a spherical mapping goes wrong.

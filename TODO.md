@@ -50,7 +50,7 @@
 
 8. [x] TOML-based scene definitions
    
-   Scenes, images and videos are all TOML now. A scene in `scenes/` says what exists; an image or video config in `configs/` says where it is viewed from and what to produce. See [docs/tasks/scene-definitions.md](docs/tasks/scene-definitions.md).
+   Scenes, images and videos are all TOML now. Each directory in `projects/` has a scene, which says what exists, and image or video configs, which say where it is viewed from and what to produce. See [docs/tasks/scene-definitions.md](docs/tasks/scene-definitions.md).
    
    - [x] Define scene file format (materials, objects, background)
    - [x] Parse TOML on host, build scene data structures

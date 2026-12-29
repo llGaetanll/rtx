@@ -1,15 +1,15 @@
 [[benchmark]]
-scene = "scenes/cornell_box.toml"
-config = "configs/video/cornell_box.toml"
+scene = "projects/cornell_box/scene.toml"
+config = "projects/cornell_box/bench.toml"
 
 [[benchmark]]
-scene = "scenes/many_spheres.toml"
-config = "configs/video/many_spheres.toml"
+scene = "projects/many_spheres/scene.toml"
+config = "projects/many_spheres/bench.toml"
 
 [[benchmark]]
-scene = "scenes/two_spheres.toml"
-config = "configs/video/two_spheres.toml"
+scene = "projects/two_spheres/scene.toml"
+config = "projects/two_spheres/bench.toml"
 
 [[benchmark]]
-scene = "scenes/vertex_cubes.toml"
-config = "configs/video/vertex_cubes.toml"
+scene = "projects/vertex_cubes/scene.toml"
+config = "projects/vertex_cubes/bench.toml"

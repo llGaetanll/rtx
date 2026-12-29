@@ -6,15 +6,16 @@ Generate high-quality images (and eventually videos) from scene definitions.
 
 - `crates/host/src/cli.rs` - CLI definitions (will add `render` subcommand)
 - `crates/host/src/gpu.rs` - `render_to_image_accumulated()` for offscreen rendering
-- `configs/image/*.toml` - Image configs, which is what a render definition is
+- `projects/*/{final,draft}.toml` - Image configs, which is what a render definition is
 - `crates/host/src/config.rs` - The config formats
 - `renders/` - Output directory for rendered images
 
 ## Overview
 
 Run `cargo run --release -- render -s <scene> -c <config>` to generate an image
-from a scene file and an image config. Output saved to
-`renders/<config>-<timestamp>.png`, named after the config file.
+from a scene file and an image config. Output is saved to the
+`--output` path, or to `renders/<label>-<timestamp>.png` with the label from the
+config.
 
 ## Status
 
@@ -33,7 +34,7 @@ from a scene file and an image config. Output saved to
 ## Implementation Notes
 
 Both files are given as paths, so nothing resolves a name against a directory,
-and images are written to `renders/<config>-<timestamp>.png`. Configs are
+and images are written where `--output` says. Configs are
 tracked in git; rendered images are not.
 
 Camera and quality settings reach the shader through `ShaderConstants`, which
@@ -59,11 +60,13 @@ written, rather than coming free from an `Rgba8UnormSrgb` target.
 
 ## Render Definition Format
 
-Render definitions are image configs, by convention in `configs/image/`. A
+Render definitions are image configs, by convention `final.toml` and
+`draft.toml` in a project's directory. A
 config says nothing about which scene it looks at; that is the `--scene` path:
 
 ```toml
 type = "image"
+label = "cornell_box"
 
 [camera]
 position = [278.0, 278.0, -800.0]

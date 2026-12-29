@@ -4,8 +4,8 @@ Scenes, images and videos are all TOML files.
 
 ## Relevant Files
 
-- `scenes/*.toml` - The scenes
-- `configs/image/*.toml`, `configs/video/*.toml` - The cameras looking at them
+- `projects/*/scene.toml` - The scenes
+- `projects/*/{final,draft,bench}.toml` - The cameras looking at them
 - `crates/host/src/scene_data.rs` - Scene parsing, and `SceneData` as the GPU reads it
 - `crates/host/src/config.rs` - The image and video config formats
 - `crates/host/src/render_app.rs`, `live_app.rs`, `bench_app.rs`, `main.rs` - The commands that read them
@@ -39,16 +39,21 @@ fields hold a single value or a list of them.
 The directories are a convention, not a lookup path:
 
 ```
-scenes/       what exists
-configs/image a still camera looking at something
-configs/video a moving camera looking at something
-bench.toml    which scene each benchmark camera flies through
+projects/<name>/
+  scene.toml     what exists
+  final.toml     a still camera looking at it, at full quality
+  draft.toml     the same at low quality, where there is one
+  bench.toml     a moving camera looking at it, where there is one
+  generate.py    writes the files above, where they are generated
+  renders/       drafts, not tracked
+renders/         final renders, not tracked
+bench.toml       which scene each benchmark camera flies through
 ```
 
 Every command takes both files as paths:
 
 ```sh
-cargo run --release -- render -s scenes/cornell_box.toml -c configs/image/cornell_box.toml
+cargo run --release -- render -s projects/cornell_box/scene.toml -c projects/cornell_box/final.toml
 ```
 
 | Command | Uses of the config |
@@ -65,17 +70,18 @@ every benchmark still needs the pairs written down somewhere, which is what
 
 ```toml
 [[benchmark]]
-scene = "scenes/cornell_box.toml"
-config = "configs/video/cornell_box.toml"
+scene = "projects/cornell_box/scene.toml"
+config = "projects/cornell_box/bench.toml"
 ```
 
-The name a render or a benchmark result is filed under is the config's file name
-without its extension.
+Every config has a `label`, which is the name a benchmark result is filed under,
+and a render too unless it is given an `--output` path. It is required because
+file names say nothing on their own when every project has a `final.toml`.
 
 ## Scene Format
 
 ```toml
-# scenes/cornell_box.toml
+# projects/cornell_box/scene.toml
 background = [0.0, 0.0, 0.0]
 
 [materials.white]
@@ -139,8 +145,9 @@ Both kinds share a shape. `type` says which one it is, so a config can be read
 before it is known what to do with it.
 
 ```toml
-# configs/image/cornell_box.toml
+# projects/cornell_box/final.toml
 type = "image"
+label = "cornell_box"
 
 [camera]
 position = [278.0, 278.0, -800.0]
@@ -162,8 +169,9 @@ height = 1080
 A video is the same file with a camera that moves:
 
 ```toml
-# configs/video/cornell_box.toml
+# projects/cornell_box/bench.toml
 type = "video"
+label = "cornell_box"
 
 [camera]
 # A list is keyframes on a spline; a plain value is held for the whole path.
@@ -224,6 +232,12 @@ rejected for an image.
 - [x] `configs/video/<name>.toml` for the three existing benchmarks
 - [x] `bench` reads video configs, `bench/configs/` goes away
 - [x] Benchmark cameras stop borrowing fov and focus from the scene table
+
+### Phase 4: Projects
+
+- [x] One directory per scene in `projects/`, replacing `scenes/`, `configs/` and `scripts/`
+- [x] A required `label` in every config, replacing names taken from file names
+- [x] `render --output`
 
 ## Future Work
 

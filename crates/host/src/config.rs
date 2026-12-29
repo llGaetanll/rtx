@@ -23,12 +23,17 @@ fn read<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, Box<dyn Error>
         .map_err(|e| format!("Failed to parse {}: {}", path.display(), e).into())
 }
 
-/// A config's name: its file name without the extension.
-pub fn name_of(path: &Path) -> String {
-    path.file_stem()
-        .unwrap_or_default()
-        .to_string_lossy()
-        .into_owned()
+/// Fail if a label cannot be part of a file name.
+fn check_label(label: &str, name: &str) -> Result<(), Box<dyn Error>> {
+    if label.is_empty() || label.contains(['/', '\\']) {
+        return Err(format!(
+            "{name} has the label \"{label}\", but a label names files, \
+             so it cannot be empty or contain slashes"
+        )
+        .into());
+    }
+
+    Ok(())
 }
 
 /// One benchmark: a scene and the video config that films it.
@@ -73,6 +78,9 @@ pub enum ConfigType {
 pub struct ImageConfig {
     #[serde(rename = "type")]
     pub kind: ConfigType,
+
+    /// What a render is called when it is not given an output path.
+    pub label: String,
     pub camera: Camera,
     pub quality: Quality,
     pub output: Output,
@@ -169,6 +177,9 @@ pub struct Output {
 pub struct VideoConfig {
     #[serde(rename = "type")]
     pub kind: ConfigType,
+
+    /// What benchmark results are filed under.
+    pub label: String,
     pub camera: VideoCamera,
     pub quality: Quality,
     pub output: VideoOutput,
@@ -296,7 +307,7 @@ impl VideoConfig {
     /// Read and validate the video config at `path`.
     pub fn load(path: &Path) -> Result<Self, Box<dyn Error>> {
         let config: Self = read(path)?;
-        config.validate(&name_of(path))?;
+        config.validate(&path.display().to_string())?;
 
         Ok(config)
     }
@@ -305,6 +316,7 @@ impl VideoConfig {
         if self.kind != ConfigType::Video {
             return Err(format!("{name} is an image config, not a video").into());
         }
+        check_label(&self.label, name)?;
         if self.output.frames < 1 {
             return Err(format!("Video {name} needs at least 1 frame").into());
         }
@@ -380,7 +392,7 @@ impl ImageConfig {
     /// Read and validate the image config at `path`.
     pub fn load(path: &Path) -> Result<Self, Box<dyn Error>> {
         let config: Self = read(path)?;
-        config.validate(&name_of(path))?;
+        config.validate(&path.display().to_string())?;
 
         Ok(config)
     }
@@ -389,6 +401,7 @@ impl ImageConfig {
         if self.kind != ConfigType::Image {
             return Err(format!("{name} is a video config, not an image").into());
         }
+        check_label(&self.label, name)?;
         if self.quality.samples < 1 {
             return Err(format!("Image {name} needs at least 1 sample").into());
         }
@@ -418,30 +431,27 @@ impl ImageConfig {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashSet;
+
     use super::*;
     use crate::scene_data;
 
-    const IMAGES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../configs/image");
-    const VIDEOS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../configs/video");
-
-    fn read_named<T: serde::de::DeserializeOwned>(dir: &str, name: &str) -> T {
-        let path = PathBuf::from(dir).join(format!("{name}.toml"));
-        toml::from_str(&fs::read_to_string(path).unwrap()).unwrap_or_else(|e| panic!("{name}: {e}"))
-    }
-
     #[test]
-    fn every_image_config_parses() {
-        let names = scene_data::toml_stems(IMAGES).expect("configs/image is unreadable");
-        assert!(!names.is_empty(), "no image configs");
+    fn every_image_config_loads() {
+        let mut paths = scene_data::project_files("final.toml");
+        paths.extend(scene_data::project_files("draft.toml"));
+        assert!(!paths.is_empty(), "no image configs");
 
-        for name in names {
-            let config: ImageConfig = read_named(IMAGES, &name);
+        let mut labels = HashSet::new();
+        for path in paths {
+            let config = ImageConfig::load(&path).unwrap_or_else(|e| panic!("{e}"));
 
-            assert_eq!(config.kind, ConfigType::Image, "{name}");
-            assert!(config.quality.samples >= 1, "{name} samples");
-            assert!(config.quality.bounces >= 1, "{name} bounces");
-            assert!(config.output.width >= 1, "{name} width");
-            assert!(config.output.height >= 1, "{name} height");
+            assert!(
+                labels.insert(config.label.clone()),
+                "{} reuses the label \"{}\"",
+                path.display(),
+                config.label
+            );
         }
     }
 
@@ -463,6 +473,7 @@ mod tests {
     fn a_video_is_not_an_image() {
         let source = r#"
             type = "video"
+            label = "test"
             [camera]
             position = [0.0, 1.0, 5.0]
             look_at = [0.0, 0.0, 0.0]
@@ -484,6 +495,7 @@ mod tests {
 
     const IMAGE_WITHOUT_LIVE: &str = r#"
         type = "image"
+        label = "test"
         [camera]
         position = [0.0, 1.0, 5.0]
         look_at = [0.0, 0.0, 0.0]
@@ -563,22 +575,43 @@ mod tests {
     }
 
     #[test]
-    fn every_video_config_parses() {
-        let names = scene_data::toml_stems(VIDEOS).expect("configs/video is unreadable");
-        assert!(!names.is_empty(), "no video configs");
+    fn every_bench_config_loads() {
+        let paths = scene_data::project_files("bench.toml");
+        assert!(!paths.is_empty(), "no bench configs");
 
-        for name in names {
-            let config: VideoConfig = read_named(VIDEOS, &name);
+        let mut labels = HashSet::new();
+        for path in paths {
+            let config = VideoConfig::load(&path).unwrap_or_else(|e| panic!("{e}"));
 
-            assert_eq!(config.kind, ConfigType::Video, "{name}");
-            assert!(config.output.frames >= 1, "{name} frames");
+            assert!(
+                labels.insert(config.label.clone()),
+                "{} reuses the label \"{}\"",
+                path.display(),
+                config.label
+            );
+        }
+    }
 
-            for (field, keyframes) in config.camera.tracks_with_names() {
-                assert!(
-                    keyframes >= MIN_KEYFRAMES,
-                    "{name} camera.{field} has {keyframes} keyframes"
-                );
-            }
+    #[test]
+    fn a_label_is_required() {
+        let source = IMAGE_WITHOUT_LIVE.replace("label = \"test\"", "");
+        let error = match toml::from_str::<ImageConfig>(&source) {
+            Ok(_) => panic!("a config with no label was accepted"),
+            Err(e) => e.to_string(),
+        };
+
+        assert!(error.contains("label"), "{error}");
+    }
+
+    #[test]
+    fn a_label_that_cannot_name_a_file_is_rejected() {
+        for label in ["", "a/b"] {
+            let source =
+                IMAGE_WITHOUT_LIVE.replace("label = \"test\"", &format!("label = \"{label}\""));
+            let config: ImageConfig = toml::from_str(&source).unwrap();
+            let error = config.validate("bad").unwrap_err().to_string();
+
+            assert!(error.contains("label"), "{error}");
         }
     }
 
@@ -626,6 +659,7 @@ mod tests {
     fn a_short_keyframe_list_is_rejected() {
         let source = r#"
             type = "video"
+            label = "test"
             [camera]
             position = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [2.0, 0.0, 0.0]]
             look_at = [0.0, 0.0, 0.0]

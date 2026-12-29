@@ -60,9 +60,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     match cli.command {
         Commands::Live { files } => live_app::run_live(&files.scene, &files.config),
-        Commands::Render { files, preview } => {
-            render_app::run_render(&files.scene, &files.config, preview)
-        }
+        Commands::Render {
+            files,
+            output,
+            preview,
+        } => render_app::run_render(&files.scene, &files.config, output, preview),
         Commands::Bench {
             scene: Some(scene),
             config: Some(config),

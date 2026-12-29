@@ -37,6 +37,11 @@ pub enum Commands {
         #[command(flatten)]
         files: Files,
 
+        /// PNG file to save the image to, replacing any that is there. Defaults to
+        /// renders/<label>-<timestamp>.png, with the label from the config.
+        #[arg(short, long)]
+        output: Option<PathBuf>,
+
         /// Watch the image accumulate in a window. Closing it early discards
         /// the image.
         #[arg(short, long)]

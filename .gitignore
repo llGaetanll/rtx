@@ -1,5 +1,5 @@
 target/
-renders/*
-!renders/configs/
+renders/
 bench/results/
 bench/charts/
+__pycache__/

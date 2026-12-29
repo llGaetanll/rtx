@@ -53,7 +53,6 @@ const HEADLESS_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Bgra8UnormSrgb
 
 /// A benchmark waiting to run.
 struct QueuedBenchmark {
-    name: String,
     scene_path: PathBuf,
     def: VideoConfig,
 }
@@ -103,7 +102,7 @@ impl Session {
 
         log::info!(
             "Running benchmark '{}' (scene: {})",
-            current.name,
+            current.def.label,
             current.scene_path.display()
         );
 
@@ -152,7 +151,7 @@ impl Session {
         let next = self.queue.remove(0);
         log::info!(
             "Running benchmark '{}' (scene: {})",
-            next.name,
+            next.def.label,
             next.scene_path.display()
         );
 
@@ -249,7 +248,7 @@ impl Session {
 
             log::info!(
                 "{}: frame {}/{}  {:.1} ms  mean {:.1} ms  eta {:.0}s",
-                self.current.name,
+                self.current.def.label,
                 done,
                 total,
                 frame_time_us as f64 / 1e3,
@@ -270,7 +269,7 @@ impl Session {
         let filename_timestamp = self.timestamp.format("%Y-%m-%d-%H-%M-%S");
         let output_path = output_dir.join(format!(
             "{}-{}.jsonl",
-            filename_timestamp, self.current.name
+            filename_timestamp, self.current.def.label
         ));
         let file = fs::File::create(&output_path)?;
         let mut writer = BufWriter::new(file);
@@ -280,7 +279,7 @@ impl Session {
             version: 1,
             timestamp: self.timestamp.format("%Y-%m-%dT%H:%M:%SZ").to_string(),
             git_sha: GIT_SHA.to_string(),
-            scene: scene_data::name_of(&self.current.scene_path),
+            scene: self.current.scene_path.display().to_string(),
             resolution,
             samples: quality.samples,
             bounces: quality.bounces,
@@ -532,7 +531,6 @@ fn run_headless(
 /// Load a video config as a benchmark of the given scene.
 fn queue(scene_path: PathBuf, config_path: &Path) -> Result<QueuedBenchmark, Box<dyn Error>> {
     Ok(QueuedBenchmark {
-        name: config::name_of(config_path),
         scene_path,
         def: VideoConfig::load(config_path)?,
     })
@@ -564,7 +562,7 @@ pub fn run_all_benchmarks(headless: bool) -> Result<(), Box<dyn Error>> {
         benchmarks.len(),
         benchmarks
             .iter()
-            .map(|b| b.name.as_str())
+            .map(|b| b.def.label.as_str())
             .collect::<Vec<_>>()
             .join(", ")
     );

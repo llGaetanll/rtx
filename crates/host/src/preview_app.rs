@@ -272,9 +272,11 @@ impl Ready {
 
 /// A window showing a still image as it renders.
 pub struct PreviewApp {
-    name: String,
     scene_path: PathBuf,
     image: ImageConfig,
+
+    /// Where to save the image, or `None` for the default.
+    output: Option<PathBuf>,
     plan: RenderPlan,
 
     /// `None` until the window is open.
@@ -286,11 +288,16 @@ pub struct PreviewApp {
 }
 
 impl PreviewApp {
-    fn new(name: String, scene_path: PathBuf, image: ImageConfig, plan: RenderPlan) -> Self {
+    fn new(
+        scene_path: PathBuf,
+        image: ImageConfig,
+        output: Option<PathBuf>,
+        plan: RenderPlan,
+    ) -> Self {
         Self {
-            name,
             scene_path,
             image,
+            output,
             plan,
             ready: None,
             saved: false,
@@ -304,7 +311,7 @@ impl PreviewApp {
         let height = self.image.output.height;
 
         let window_attributes = WindowAttributes::default()
-            .with_title(format!("rtx render: {}", self.name))
+            .with_title(format!("rtx render: {}", self.image.label))
             .with_inner_size(window_size(width, height));
         let window = event_loop.create_window(window_attributes)?;
 
@@ -350,7 +357,7 @@ impl PreviewApp {
         let preview = Preview::new(&gpu, width, height);
         let blit = Blit::new(&gpu, &preview.view, format);
 
-        crate::render_app::log_start(&self.name, &self.scene_path, &self.image, self.plan);
+        crate::render_app::log_start(&self.scene_path, &self.image, self.plan);
 
         let progress = Progress::new(self.plan, width, height, tiling.tile_count());
         progress.log_tiling(tiling.tile_width, tiling.tile_height);
@@ -418,7 +425,7 @@ impl PreviewApp {
 
         ready.window_surface.borrow_window().set_title(&format!(
             "rtx render: {} — {}%",
-            self.name,
+            self.image.label,
             so_far * 100 / total.max(1)
         ));
 
@@ -476,7 +483,8 @@ impl PreviewApp {
         self.saved = true;
 
         let saved = crate::render_app::save(
-            &self.name,
+            &self.image.label,
+            self.output.as_deref(),
             &ready.image,
             self.image.output.width,
             self.image.output.height,
@@ -577,13 +585,13 @@ fn window_size(width: u32, height: u32) -> LogicalSize<f64> {
 /// Render an image in a window that shows it accumulating, and save it once finished.
 /// Closing the window early discards it.
 pub fn run_preview(
-    name: String,
     scene_path: PathBuf,
     image: ImageConfig,
+    output: Option<PathBuf>,
     plan: RenderPlan,
 ) -> Result<(), Box<dyn Error>> {
     let event_loop = EventLoop::new()?;
-    let mut app = PreviewApp::new(name, scene_path, image, plan);
+    let mut app = PreviewApp::new(scene_path, image, output, plan);
     event_loop.run_app(&mut app)?;
 
     match app.error.take() {

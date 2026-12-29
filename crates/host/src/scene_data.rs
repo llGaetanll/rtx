@@ -310,30 +310,21 @@ pub fn load(path: &Path) -> Result<SceneData, Box<dyn Error>> {
     build(&file, dir).map_err(|e| format!("Scene {}: {}", path.display(), e).into())
 }
 
-/// A scene's name: its file name without the extension.
-pub fn name_of(path: &Path) -> String {
-    path.file_stem()
-        .unwrap_or_default()
-        .to_string_lossy()
-        .into_owned()
-}
-
 #[cfg(test)]
-pub fn toml_stems(dir: &str) -> Result<Vec<String>, Box<dyn Error>> {
-    let mut stems: Vec<String> = fs::read_dir(dir)
-        .map_err(|e| format!("Failed to read {dir}/: {e}"))?
-        .filter_map(|entry| {
-            let path = entry.ok()?.path();
-            if path.extension()? != "toml" {
-                return None;
-            }
-            path.file_stem()?.to_str().map(str::to_string)
-        })
+const PROJECTS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../projects");
+
+/// Every file called `name` in the projects that come with the repository.
+#[cfg(test)]
+pub fn project_files(name: &str) -> Vec<PathBuf> {
+    let mut paths: Vec<PathBuf> = fs::read_dir(PROJECTS)
+        .expect("projects/ is unreadable")
+        .map(|entry| entry.unwrap().path().join(name))
+        .filter(|path| path.is_file())
         .collect();
 
-    stems.sort();
+    paths.sort();
 
-    Ok(stems)
+    paths
 }
 
 /// Build the scene a file describes, reading meshes relative to `dir`. Fails on an unknown
@@ -538,21 +529,18 @@ mod tests {
 
     use super::*;
 
-    const SCENES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../scenes");
-
-    fn scene_names() -> Vec<String> {
-        toml_stems(SCENES).expect("scenes/ is unreadable")
-    }
-
-    fn load_named(name: &str) -> Result<SceneData, Box<dyn Error>> {
-        load(&PathBuf::from(SCENES).join(format!("{name}.toml")))
-    }
-
     #[test]
     fn every_scene_file_loads() {
-        for name in scene_names() {
-            let scene = load_named(&name).unwrap_or_else(|e| panic!("{e}"));
-            assert!(!scene.instances.is_empty(), "{name} built no instances");
+        let paths = project_files("scene.toml");
+        assert!(!paths.is_empty(), "no scenes");
+
+        for path in paths {
+            let scene = load(&path).unwrap_or_else(|e| panic!("{e}"));
+            assert!(
+                !scene.instances.is_empty(),
+                "{} built no instances",
+                path.display()
+            );
         }
     }
 
@@ -560,8 +548,9 @@ mod tests {
     fn material_references_are_in_range() {
         use rtx_mat::material_kind;
 
-        for name in scene_names() {
-            let scene = load_named(&name).unwrap();
+        for path in project_files("scene.toml") {
+            let name = path.display();
+            let scene = load(&path).unwrap();
 
             for instance in &scene.instances {
                 let index = instance.material.index as usize;
@@ -580,7 +569,7 @@ mod tests {
     }
 
     fn parse(source: &str) -> Result<SceneData, Box<dyn Error>> {
-        build(&toml::from_str(source)?, Path::new(SCENES))
+        build(&toml::from_str(source)?, Path::new(PROJECTS))
     }
 
     const ONE_SPHERE: &str = r#"
@@ -746,7 +735,7 @@ mod tests {
 
     #[test]
     fn the_cornell_panel_becomes_one_light() {
-        let scene = load_named("cornell_box").unwrap();
+        let scene = load(&Path::new(PROJECTS).join("cornell_box/scene.toml")).unwrap();
 
         assert_eq!(scene.lights.len(), 1);
 
@@ -758,8 +747,9 @@ mod tests {
 
     #[test]
     fn emitters_and_lights_refer_to_each_other() {
-        for name in scene_names() {
-            let scene = load_named(&name).unwrap();
+        for path in project_files("scene.toml") {
+            let name = path.display();
+            let scene = load(&path).unwrap();
 
             let emitters = scene
                 .instances

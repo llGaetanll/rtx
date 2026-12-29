@@ -9,7 +9,6 @@ use std::time::Instant;
 use chrono::Utc;
 use futures::executor::block_on;
 
-use crate::config;
 use crate::config::ImageConfig;
 use crate::gpu::AccumulatedRender;
 use crate::gpu::GpuContext;
@@ -191,27 +190,50 @@ impl Progress {
     }
 }
 
-/// Save linear RGBA floats as a PNG with a timestamped name and return its path.
+/// Fail if an image could not be saved to `path`, creating its directory if needed. Meant
+/// to be called before rendering, so that a bad path does not cost a finished render.
+fn check_output(path: &Path) -> Result<(), Box<dyn Error>> {
+    if path.extension().is_none_or(|e| e != "png") {
+        return Err(format!("Output {} is not a .png file", path.display()).into());
+    }
+    if path.is_dir() {
+        return Err(format!("Output {} is a directory", path.display()).into());
+    }
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir).map_err(|e| format!("Failed to create {}: {e}", dir.display()))?;
+    }
+
+    Ok(())
+}
+
+/// Save linear RGBA floats as a PNG and return its path, which is a timestamped file in
+/// `OUTPUT_DIR` named after `label` unless `output` says otherwise.
 pub fn save(
-    name: &str,
+    label: &str,
+    output: Option<&Path>,
     accumulated: &[f32],
     width: u32,
     height: u32,
 ) -> Result<PathBuf, Box<dyn Error>> {
     let image = encode_srgb(accumulated, width, height);
-    fs::create_dir_all(OUTPUT_DIR)?;
-    let timestamp = Utc::now().format("%Y-%m-%d-%H-%M-%S");
-    let path = PathBuf::from(OUTPUT_DIR).join(format!("{name}-{timestamp}.png"));
+    let path = match output {
+        Some(path) => path.to_path_buf(),
+        None => {
+            fs::create_dir_all(OUTPUT_DIR)?;
+            let timestamp = Utc::now().format("%Y-%m-%d-%H-%M-%S");
+            Path::new(OUTPUT_DIR).join(format!("{label}-{timestamp}.png"))
+        }
+    };
     image.save(&path)?;
 
     Ok(path)
 }
 
 /// Log what is about to be rendered.
-pub fn log_start(name: &str, scene_path: &Path, def: &ImageConfig, plan: RenderPlan) {
+pub fn log_start(scene_path: &Path, def: &ImageConfig, plan: RenderPlan) {
     log::info!(
         "rendering {} ({}) {}x{} {} spp {} bounces",
-        name,
+        def.label,
         scene_path.display(),
         def.output.width,
         def.output.height,
@@ -220,19 +242,23 @@ pub fn log_start(name: &str, scene_path: &Path, def: &ImageConfig, plan: RenderP
     );
 }
 
-/// Render a scene through an image config and save the result, showing it in a window
-/// when `preview` is set.
+/// Render a scene through an image config and save the result as `save` does, showing it in
+/// a window when `preview` is set.
 pub fn run_render(
     scene_path: &Path,
     config_path: &Path,
+    output: Option<PathBuf>,
     preview: bool,
 ) -> Result<(), Box<dyn Error>> {
     let def = ImageConfig::load(config_path)?;
-    let name = config::name_of(config_path);
-    let plan = RenderPlan::new(&name, def.quality.samples);
+    let plan = RenderPlan::new(&def.label, def.quality.samples);
+
+    if let Some(output) = &output {
+        check_output(output)?;
+    }
 
     if preview {
-        return crate::preview_app::run_preview(name, scene_path.to_path_buf(), def, plan);
+        return crate::preview_app::run_preview(scene_path.to_path_buf(), def, output, plan);
     }
 
     let instance = GpuContext::create_instance();
@@ -246,7 +272,7 @@ pub fn run_render(
         ..
     } = plan;
 
-    log_start(&name, scene_path, &def, plan);
+    log_start(scene_path, &def, plan);
 
     let scene = scene_data::load(scene_path)?;
     let buffers = gpu.upload_scene(&scene);
@@ -274,7 +300,7 @@ pub fn run_render(
         |_| progress.borrow_mut().next_tile(),
     ))?;
 
-    let path = save(&name, &accumulated, width, height)?;
+    let path = save(&def.label, output.as_deref(), &accumulated, width, height)?;
     progress.borrow().log_saved(&path);
 
     Ok(())

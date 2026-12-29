@@ -1,7 +1,7 @@
 # Volumes
 
 Constant-density participating media: smoke, fog, and the two boxes of the book's
-Cornell smoke scene, which is `scenes/cornell_smoke.toml`.
+Cornell smoke scene, which is `projects/cornell_smoke/scene.toml`.
 
 ## Relevant Files
 

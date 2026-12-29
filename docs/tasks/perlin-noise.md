@@ -99,5 +99,5 @@ scene reproducible without asking anyone to pick a number.
 1. `NoiseTexture` with `depth = 0`, wired through all six places above, on a
    ground quad. Grey lumps at the right scale means the lattice and the hash are
    right.
-2. Turbulence, then the marble sine. `scenes/perlin_spheres.toml` as the book has
+2. Turbulence, then the marble sine. `projects/perlin_spheres/scene.toml` as the book has
    it: two large spheres, one noise, over a noise ground.

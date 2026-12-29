@@ -19,7 +19,7 @@ within a few frames and keeps going.
 The judging command:
 
 ```
-cargo run --release -- live -s scenes/cornell_box.toml -c configs/image/cornell_box.toml
+cargo run --release -- live -s projects/cornell_box/scene.toml -c projects/cornell_box/final.toml
 ```
 
 ## Design Decisions
@@ -69,7 +69,7 @@ cargo run --release -- live -s scenes/cornell_box.toml -c configs/image/cornell_
 - `crates/shader/src/lib.rs` - `trace_fs` (seeded from `constants.seed`),
   `blit_fs`
 - `crates/shared/src/lib.rs` - `ShaderConstants`, `BlitConstants`
-- `configs/image/cornell_box.toml` - the config used to judge this
+- `projects/cornell_box/final.toml` - the config used to judge this
 
 ## Phases
 
@@ -82,7 +82,7 @@ cargo run --release -- live -s scenes/cornell_box.toml -c configs/image/cornell_
       in `live_app.rs`
 - [x] Tests: a config without the section gets the defaults, and one with it
       parses
-- [x] Add a `[live]` section to `configs/image/cornell_box.toml`
+- [x] Add a `[live]` section to `projects/cornell_box/final.toml`
 
 ### Phase 2: Accumulate in live
 

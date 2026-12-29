@@ -1,0 +1,215 @@
+#!/usr/bin/env python3
+"""Generate an Apollonian gasket as a field of spheres sunk into a plane."""
+
+import argparse
+import math
+from pathlib import Path
+
+NAME = "apollonian"
+
+MIN_RADIUS = 0.003
+
+_args = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+_args.add_argument("--min-radius", type=float, default=MIN_RADIUS)
+_opts = _args.parse_args()
+MIN_RADIUS = _opts.min_radius
+
+SCALE = 10.0
+
+LIGHTNESS = (0.45, 0.92)
+CHROMA = (0.16, 0.10)
+HUE = (295.0, 65.0)
+
+FLOOR_COLOR = (0.03, 0.03, 0.035)
+FLOOR_HALF = 60.0
+BACKGROUND = (0.010, 0.012, 0.020)
+
+LIGHT_HEIGHT = 45.0
+LIGHT_SIZE = 50.0
+LIGHT_RADIANCE = 2.5
+
+ELEVATION = 78.0
+DISTANCE = 40.0
+FOV = 40.0
+VUP = (0.0, 1.0, 0.0)
+DEFOCUS_ANGLE = 0.0
+
+WIDTH = 420
+HEIGHT = 594
+SAMPLES = 600
+BOUNCES = 24
+
+
+def vec(v):
+    return "[" + ", ".join(f"{x:.4g}" for x in v) + "]"
+
+
+def combine(a, b, c, d):
+    return (
+        2 * (a[0] + b[0] + c[0]) - d[0],
+        2 * (a[1] + b[1] + c[1]) - d[1],
+    )
+
+
+def radius_of(circle):
+    return abs(1.0 / circle[0])
+
+
+def centre_of(circle):
+    return circle[1] / circle[0]
+
+
+def key_of(circle):
+    z = centre_of(circle)
+    return (round(circle[0], 6), round(z.real, 6), round(z.imag, 6))
+
+
+def gasket():
+    outer = (-1.0, 0j)
+    left = (2.0, 2.0 * -0.5 + 0j)
+    right = (2.0, 2.0 * 0.5 + 0j)
+    top = (3.0, 3.0 * (2 / 3) * 1j)
+    bottom = combine(outer, left, right, top)
+
+    found = {}
+    for circle in (left, right, top, bottom):
+        found[key_of(circle)] = circle
+
+    def descend(a, b, c, d):
+        for x, y, z, w in ((a, b, d, c), (a, c, d, b), (b, c, d, a)):
+            e = combine(x, y, z, w)
+            if e[0] <= 0 or radius_of(e) < MIN_RADIUS:
+                continue
+            key = key_of(e)
+            if key in found:
+                continue
+            found[key] = e
+            descend(x, y, z, e)
+
+    descend(outer, left, right, top)
+    descend(outer, left, right, bottom)
+
+    return sorted(found.values(), key=radius_of, reverse=True)
+
+
+def oklab_to_rgb(lightness, a, b):
+    l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3
+    m = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3
+    s = (lightness - 0.0894841775 * a - 1.2914855480 * b) ** 3
+    return (
+        4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+        -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+        -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s,
+    )
+
+
+def in_gamut(rgb):
+    return all(-1e-6 <= x <= 1.0 for x in rgb)
+
+
+def albedo(lightness, a, b):
+    if in_gamut(oklab_to_rgb(lightness, a, b)):
+        return oklab_to_rgb(lightness, a, b)
+    lo, hi = 0.0, 1.0
+    for _ in range(24):
+        mid = (lo + hi) / 2
+        if in_gamut(oklab_to_rgb(lightness, a * mid, b * mid)):
+            lo = mid
+        else:
+            hi = mid
+    return tuple(max(x, 0.0) for x in oklab_to_rgb(lightness, a * lo, b * lo))
+
+
+def mix(pair, t):
+    return pair[0] + (pair[1] - pair[0]) * t
+
+
+def colour(radius, largest, smallest):
+    span = math.log(largest) - math.log(smallest)
+    t = (math.log(largest) - math.log(radius)) / span if span > 0 else 0.0
+    hue = math.radians(mix(HUE, t))
+    chroma = mix(CHROMA, t)
+    return albedo(mix(LIGHTNESS, t), chroma * math.cos(hue), chroma * math.sin(hue))
+
+
+def position():
+    tilt = math.radians(ELEVATION)
+    return (0.0, DISTANCE * math.sin(tilt), -DISTANCE * math.cos(tilt))
+
+
+def scene(circles):
+    largest = radius_of(circles[0])
+    smallest = radius_of(circles[-1])
+    materials, objects = [], []
+    for i, circle in enumerate(circles):
+        radius = radius_of(circle) * SCALE
+        z = centre_of(circle)
+        name = f"circle {i}"
+        materials.append(
+            f'[materials."{name}"]\ntype = "lambertian"\n'
+            f"color = {vec(colour(radius_of(circle), largest, smallest))}\n"
+        )
+        objects.append(
+            f'[[objects]]\nname = "{name}"\ntype = "sphere"\nmaterial = "{name}"\n'
+            f"center = {vec((z.real * SCALE, 0.0, z.imag * SCALE))}\n"
+            f"radius = {radius:.5g}\n"
+        )
+    return materials, objects
+
+
+def floor_quad():
+    return (
+        f'[materials.floor]\ntype = "lambertian"\ncolor = {vec(FLOOR_COLOR)}\n\n'
+        f'[[objects]]\nname = "floor"\ntype = "quad"\nmaterial = "floor"\n'
+        f"corner = {vec((-FLOOR_HALF, 0.0, FLOOR_HALF))}\n"
+        f"u = {vec((2 * FLOOR_HALF, 0.0, 0.0))}\n"
+        f"v = {vec((0.0, 0.0, -2 * FLOOR_HALF))}\n"
+    )
+
+
+def light():
+    half = LIGHT_SIZE / 2
+    return (
+        f'[materials.lamp]\ntype = "diffuse_light"\n'
+        f"color = [{LIGHT_RADIANCE:.4g}, {LIGHT_RADIANCE:.4g}, {LIGHT_RADIANCE:.4g}]\n\n"
+        f'[[objects]]\nname = "overhead"\ntype = "quad"\nmaterial = "lamp"\n'
+        f"corner = {vec((-half, LIGHT_HEIGHT, -half))}\n"
+        f"u = {vec((LIGHT_SIZE, 0.0, 0.0))}\nv = {vec((0.0, 0.0, LIGHT_SIZE))}\n"
+    )
+
+
+def config():
+    return (
+        "# Generated by generate.py - edit that, not this.\n\n"
+        f'type = "image"\nlabel = "{NAME}"\n\n'
+        f"[camera]\nposition = {vec(position())}\nlook_at = {vec((0.0, 0.0, 0.0))}\n"
+        f"vup = {vec(VUP)}\nfov = {FOV:.4g}\n"
+        f"defocus_angle = {DEFOCUS_ANGLE:.4g}\nfocus_dist = {DISTANCE:.4g}\n\n"
+        f"[quality]\nsamples = {SAMPLES}\nbounces = {BOUNCES}\n\n"
+        f"[output]\nwidth = {WIDTH}\nheight = {HEIGHT}\n"
+    )
+
+
+def main():
+    circles = gasket()
+    materials, objects = scene(circles)
+    parts = [
+        "# Generated by generate.py - edit that, not this.\n",
+        f"background = {vec(BACKGROUND)}\n",
+        floor_quad(),
+        light(),
+        *materials,
+        *objects,
+    ]
+    project = Path(__file__).resolve().parent
+    (project / "scene.toml").write_text("\n".join(parts))
+    (project / "final.toml").write_text(config())
+    print(
+        f"{len(circles)} circles, radii "
+        f"{radius_of(circles[0]) * SCALE:.4g} down to "
+        f"{radius_of(circles[-1]) * SCALE:.4g}"
+    )
+
+
+if __name__ == "__main__":
+    main()

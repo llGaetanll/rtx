@@ -1,0 +1,23 @@
+type = "image"
+label = "cornell_box"
+
+[camera]
+position = [277.5, 392.8914, -1079.4603]
+look_at = [277.5, 392.8914, 0.0]
+vup = [0.0, 1.0, 0.0]
+fov = 40.0
+defocus_angle = 0.0
+focus_dist = 1079.4603
+
+[quality]
+samples = 100
+bounces = 20
+
+[live]
+samples = 2
+bounces = 10
+accumulate = true
+
+[output]
+width = 7016
+height = 9933

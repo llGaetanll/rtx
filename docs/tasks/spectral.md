@@ -2,7 +2,7 @@
 
 Paths carry light at four wavelengths rather than as red, green and blue. Scene
 files are still written in RGB and images are still accumulated in RGB; only what
-happens along a path is spectral. `scenes/prism.toml` shows what it is for.
+happens along a path is spectral. `projects/prism/scene.toml` shows what it is for.
 
 ## Relevant Files
 

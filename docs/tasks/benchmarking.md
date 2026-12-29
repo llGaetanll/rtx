@@ -10,12 +10,12 @@ Track rendering performance across commits to detect regressions.
 - `crates/host/src/bench_app.rs` - Benchmark application with render loop
 - `crates/host/src/cli.rs` - CLI definitions including `bench` subcommand
 - `crates/host/src/config.rs` - The config formats, including `VideoConfig`
-- `configs/video/*.toml` - The camera paths benchmarks run
-- `bench.toml` - Which scene each of those cameras flies through
+- `projects/*/bench.toml` - The camera paths benchmarks run
+- `bench.toml` in the root - Which scene each of those cameras flies through
 
 ## Overview
 
-Run `cargo run --release -- bench` to execute all benchmarks. The camera follows a predefined spline path through a scene, recording frame timing data. Results are saved to `bench/results/<git-sha>/<datetime>-<benchmark-name>.jsonl`.
+Run `cargo run --release -- bench` to execute all benchmarks. The camera follows a predefined spline path through a scene, recording frame timing data. Results are saved to `bench/results/<git-sha>/<datetime>-<label>.jsonl`.
 
 ## Status
 
@@ -38,9 +38,9 @@ Run `cargo run --release -- bench` to execute all benchmarks. The camera follows
 
 ### Benchmark Definitions
 
-- [x] Benchmark definitions as video configs in `configs/video/` (scene + camera path)
+- [x] Benchmark definitions as video configs in `projects/*/bench.toml` (scene + camera path)
 - [x] `--scene` CLI argument for single benchmark
-- [x] Output filename uses benchmark name (TOML filename) instead of scene name
+- [x] Output filename uses the config's label instead of scene name
 - [x] Run all benchmarks when no name specified
 
 ### Future Enhancements
@@ -61,13 +61,14 @@ A benchmark is a video config: a scene, a camera that moves, and a frame count.
 The frames are timed and thrown away rather than saved, which is the only thing
 that separates `bench` from rendering the same file out.
 
-Definitions are video configs, by convention in `configs/video/<name>.toml`, and
-`<name>` is used in the output filename
-(`bench/results/<git-sha>/<datetime>-<name>.jsonl`). The scene a config is flown
+Definitions are video configs, by convention `bench.toml` in a project's
+directory, and the config's `label` is used in the output filename
+(`bench/results/<git-sha>/<datetime>-<label>.jsonl`). The scene a config is flown
 through is the `--scene` path, or its partner in `bench.toml`:
 
 ```toml
 type = "video"
+label = "two_spheres"
 
 [camera]
 # A list is keyframes on a spline; a single value is held for the whole path.
@@ -100,7 +101,7 @@ Catmull-Rom spline needs before it describes a curve.
 
 ## Output Format
 
-Single JSONL file per benchmark run: `bench/results/<git-sha>/<datetime>-<benchmark-name>.jsonl`
+Single JSONL file per benchmark run: `bench/results/<git-sha>/<datetime>-<label>.jsonl`
 
 **Every line is a single JSON object, including the first line (metadata).** This allows streaming writes and easy parsing.
 
@@ -108,7 +109,7 @@ Single JSONL file per benchmark run: `bench/results/<git-sha>/<datetime>-<benchm
 
 **Line 1: Benchmark metadata**
 ```json
-{"version": 1, "timestamp": "2024-01-15T10:30:00Z", "git_sha": "abc123def456", "scene": "two_spheres", "resolution": [800, 600], "gpu": {"name": "NVIDIA GeForce RTX 3080", "driver": "535.154.05", "backend": "Vulkan"}, "camera_path": {"duration_secs": 10.0, "position_points": [[5.0, 2.0, 5.0], ...], "look_at_points": [[0.0, 0.5, 0.0], ...]}}
+{"version": 1, "timestamp": "2024-01-15T10:30:00Z", "git_sha": "abc123def456", "scene": "projects/two_spheres/scene.toml", "resolution": [800, 600], "gpu": {"name": "NVIDIA GeForce RTX 3080", "driver": "535.154.05", "backend": "Vulkan"}, "camera_path": {"duration_secs": 10.0, "position_points": [[5.0, 2.0, 5.0], ...], "look_at_points": [[0.0, 0.5, 0.0], ...]}}
 ```
 
 **Lines 2+: Per-frame data**
@@ -124,7 +125,7 @@ Single JSONL file per benchmark run: `bench/results/<git-sha>/<datetime>-<benchm
 - `version` - format version for future compatibility
 - `timestamp` - ISO 8601 when benchmark started
 - `git_sha` - commit hash (from `git rev-parse HEAD`)
-- `scene` - the scene file the video looks at
+- `scene` - path to the scene file the video looks at
 - `resolution` - window dimensions `[width, height]`
 - `gpu.name` - adapter name from wgpu
 - `gpu.driver` - driver version string
