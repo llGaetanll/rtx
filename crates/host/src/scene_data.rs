@@ -108,6 +108,18 @@ impl SceneData {
         self.instances.push(instance);
     }
 
+    /// Add a sphere, and a matching light if its material emits.
+    fn sphere(&mut self, center: Point3, radius: f32, material: MaterialInfo) {
+        let mut instance = Instance::sphere(center, radius, material);
+
+        if material.kind == material_kind::DIFFUSE_LIGHT {
+            self.lights.push(Light::sphere(center, radius, material));
+            instance.light_index = (self.lights.len() - 1) as u32;
+        }
+
+        self.instances.push(instance);
+    }
+
     /// Add a triangle, and a matching light if its material emits.
     fn triangle(&mut self, a: Point3, b: Point3, c: Point3, material: MaterialInfo) {
         let mut instance = Instance::triangle(a, b, c, material);
@@ -383,17 +395,7 @@ fn build(file: &SceneFile, dir: &Path) -> Result<SceneData, Box<dyn Error>> {
                 if radius <= 0.0 {
                     return Err(format!("{} needs a positive radius", object.label(index)).into());
                 }
-                if material.kind == material_kind::DIFFUSE_LIGHT {
-                    return Err(format!(
-                        "{} is an emissive sphere, which cannot be sampled as a light yet. \
-                         Only quads, triangles and boxes can emit.",
-                        object.label(index)
-                    )
-                    .into());
-                }
-                scene
-                    .instances
-                    .push(Instance::sphere(point(center), radius, material));
+                scene.sphere(point(center), radius, material);
             }
             ObjectDef::Quad { corner, u, v, .. } => {
                 let (u, v) = (vector(u), vector(v));
@@ -806,26 +808,13 @@ mod tests {
     }
 
     #[test]
-    fn an_emissive_sphere_is_rejected_by_name() {
-        let source = r#"
-            background = [0.0, 0.0, 0.0]
-            [materials.glow]
-            type = "diffuse_light"
-            color = [4.0, 4.0, 4.0]
-            [[objects]]
-            name = "the sun"
-            type = "sphere"
-            material = "glow"
-            center = [0.0, 0.0, 0.0]
-            radius = 1.0
-        "#;
+    fn an_emissive_sphere_becomes_one_light() {
+        let source = ONE_SPHERE.replace("lambertian", "diffuse_light");
+        let scene = parse(&source).unwrap();
 
-        let error = match parse(source) {
-            Ok(_) => panic!("an emissive sphere was accepted"),
-            Err(e) => e.to_string(),
-        };
-
-        assert!(error.contains("the sun"), "{error}");
-        assert!(error.contains("sphere"), "{error}");
+        assert_eq!(scene.instances.len(), 1);
+        assert_eq!(scene.instances[0].light_index, 0);
+        assert_eq!(scene.lights.len(), 1);
+        assert_eq!(scene.lights[0].kind, rtx_obj::light_kind::SPHERE);
     }
 }

@@ -248,6 +248,39 @@ fn direct_lighting_matches_the_integral_for_a_large_close_light() {
 }
 
 #[test]
+fn a_sphere_light_matches_the_exact_result() {
+    for (height, radius) in [(20.0, 0.5), (10.0, 4.0), (5.0, 4.5)] {
+        let mut fixture = Fixture::new(20.0, 12.0, false);
+        let center = Point3::new(0., height, 0.);
+        let material = MaterialInfo::diffuse_light(0);
+
+        fixture.instances.retain(|i| i.light_index != 0);
+        fixture.lights = vec![Light::sphere(center, radius, material)];
+        let mut ball = Instance::sphere(center, radius, material);
+        ball.light_index = 0;
+        fixture.add(ball);
+
+        let eye = Point3::new(1., 0.25, 0.);
+        let actual = trace(
+            &fixture,
+            Ray::new(eye, Point3::ZERO - eye, 0.),
+            1,
+            200_000,
+            0x51ed,
+        );
+        let expected = fixture.reflected() * (radius / height) * (radius / height);
+
+        for c in 0..3 {
+            let (e, a) = (expected[c], actual[c]);
+            assert!(
+                (a - e).abs() < e * 0.01,
+                "radius {radius} at {height}, channel {c}: rendered {a}, exact is {e}"
+            );
+        }
+    }
+}
+
+#[test]
 fn a_mirror_takes_the_light_it_reflects_whole() {
     let fixture = Fixture::new(20.0, 12.0, true);
 

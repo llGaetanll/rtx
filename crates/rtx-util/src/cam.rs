@@ -279,7 +279,8 @@ impl Camera {
             let weight = if prev_specular {
                 1.
             } else {
-                let pdf_light = lights.pdf(rec.light_index as usize, dir.normalize(), dist);
+                let pdf_light =
+                    lights.pdf(rec.light_index as usize, ray.orig(), dir.normalize(), dist);
 
                 power_heuristic(prev_pdf_bsdf, pdf_light)
             };
