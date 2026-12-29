@@ -3,6 +3,7 @@
 pub mod aabb;
 pub mod array;
 pub mod consts;
+pub mod kind_set;
 pub mod rand;
 pub mod range;
 pub mod ray;
@@ -12,6 +13,7 @@ pub mod types;
 pub use aabb::*;
 pub use array::*;
 pub use consts::*;
+pub use kind_set::*;
 pub use rand::*;
 pub use range::*;
 pub use ray::*;

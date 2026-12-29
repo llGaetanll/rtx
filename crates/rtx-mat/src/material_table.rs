@@ -2,6 +2,7 @@ use bytemuck::Pod;
 use bytemuck::Zeroable;
 use rtx_prim::Color;
 use rtx_prim::F;
+use rtx_prim::KindSet;
 use rtx_prim::Point3;
 use rtx_prim::RandState;
 use rtx_prim::Ray;
@@ -69,6 +70,7 @@ pub struct MaterialTable<'a> {
     pub metals: &'a [Metal],
     pub dielectrics: &'a [Dielectric],
     pub diffuse_lights: &'a [DiffuseLight],
+    pub kinds: KindSet,
 }
 
 impl Material for MaterialTable<'_> {
@@ -83,35 +85,26 @@ impl Material for MaterialTable<'_> {
     ) -> bool {
         let index = rec.mat.index as usize;
 
-        match rec.mat.kind {
-            material_kind::LAMBERTIAN => self.lambertians[index].scatter(
-                state,
-                tex_table,
-                incoming,
-                rec,
-                scattered,
-                attenuation,
-            ),
-            material_kind::METAL => {
-                self.metals[index].scatter(state, tex_table, incoming, rec, scattered, attenuation)
-            }
-            material_kind::DIELECTRIC => self.dielectrics[index].scatter(
-                state,
-                tex_table,
-                incoming,
-                rec,
-                scattered,
-                attenuation,
-            ),
-            _ => false,
+        if self.kinds.admits(material_kind::LAMBERTIAN, rec.mat.kind) {
+            self.lambertians[index].scatter(state, tex_table, incoming, rec, scattered, attenuation)
+        } else if self.kinds.admits(material_kind::METAL, rec.mat.kind) {
+            self.metals[index].scatter(state, tex_table, incoming, rec, scattered, attenuation)
+        } else if self.kinds.admits(material_kind::DIELECTRIC, rec.mat.kind) {
+            self.dielectrics[index].scatter(state, tex_table, incoming, rec, scattered, attenuation)
+        } else {
+            false
         }
     }
 
     fn is_specular(&self, rec: &HitRecord) -> bool {
-        match rec.mat.kind {
-            material_kind::METAL => self.metals[rec.mat.index as usize].is_specular(rec),
-            material_kind::DIELECTRIC => self.dielectrics[rec.mat.index as usize].is_specular(rec),
-            _ => false,
+        let index = rec.mat.index as usize;
+
+        if self.kinds.admits(material_kind::METAL, rec.mat.kind) {
+            self.metals[index].is_specular(rec)
+        } else if self.kinds.admits(material_kind::DIELECTRIC, rec.mat.kind) {
+            self.dielectrics[index].is_specular(rec)
+        } else {
+            false
         }
     }
 
@@ -124,10 +117,15 @@ impl Material for MaterialTable<'_> {
         v: F,
         point: Point3,
     ) -> Color {
-        match rec.mat.kind {
-            material_kind::DIFFUSE_LIGHT => self.diffuse_lights[rec.mat.index as usize]
-                .emitted(state, tex_table, rec, u, v, point),
-            _ => Color::new(0., 0., 0.),
+        let index = rec.mat.index as usize;
+
+        if self
+            .kinds
+            .admits(material_kind::DIFFUSE_LIGHT, rec.mat.kind)
+        {
+            self.diffuse_lights[index].emitted(state, tex_table, rec, u, v, point)
+        } else {
+            Color::new(0., 0., 0.)
         }
     }
 }

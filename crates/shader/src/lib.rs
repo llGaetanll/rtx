@@ -5,13 +5,14 @@ use rtx_mat::DiffuseLight;
 use rtx_mat::Lambertian;
 use rtx_mat::MaterialTable;
 use rtx_mat::Metal;
+use rtx_mat::material_kind;
 use rtx_obj::BvhNode;
 use rtx_obj::Instance;
 use rtx_obj::Light;
 use rtx_obj::Lights;
-use rtx_obj::PrimitiveSet;
 use rtx_obj::Scene;
 use rtx_prim::Color;
+use rtx_prim::KindSet;
 use rtx_prim::Vec3;
 use rtx_tex::SolidTexture;
 use rtx_tex::TextureTable;
@@ -91,7 +92,8 @@ pub fn main_vs(#[spirv(vertex_index)] vert_id: i32, #[spirv(position)] out_pos: 
 pub fn trace_fs(
     #[spirv(frag_coord)] frag_coord: Vec4,
     #[spirv(push_constant)] constants: &ShaderConstants,
-    #[spirv(spec_constant(id = 0, default = 7))] primitives: u32,
+    #[spirv(spec_constant(id = 0, default = 0xffff_ffff))] primitives: u32,
+    #[spirv(spec_constant(id = 1, default = 0xffff_ffff))] materials: u32,
     #[spirv(descriptor_set = 0, binding = 0, storage_buffer)] instances: &[Instance],
     #[spirv(descriptor_set = 0, binding = 1, storage_buffer)] lambertians: &[Lambertian],
     #[spirv(descriptor_set = 0, binding = 2, storage_buffer)] metals: &[Metal],
@@ -104,14 +106,21 @@ pub fn trace_fs(
 ) {
     let cam = rtx_util::Camera::new(cam_params_from_constants(constants));
 
-    let world = Scene::specialized(instances, bvh, PrimitiveSet::from_bits(primitives));
+    let world = Scene::specialized(instances, bvh, KindSet::from_bits(primitives));
 
-    let lights = Lights::bounded(lights, constants.light_count as usize);
+    let materials = KindSet::from_bits(materials);
+    let light_count = if materials.contains(material_kind::DIFFUSE_LIGHT) {
+        constants.light_count as usize
+    } else {
+        0
+    };
+    let lights = Lights::bounded(lights, light_count);
     let mat_table = MaterialTable {
         lambertians,
         metals,
         dielectrics,
         diffuse_lights,
+        kinds: materials,
     };
     let tex_table = TextureTable { solids };
 

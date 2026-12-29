@@ -345,7 +345,7 @@ impl PreviewApp {
         let scene = gpu.upload_scene(&scene_data);
 
         let tiling = Tiling::new(&gpu.device, width, height);
-        let accumulator = Accumulator::tiled(&gpu, &tiling, scene.primitives)?;
+        let accumulator = Accumulator::tiled(&gpu, &tiling, scene.specialization)?;
 
         let preview = Preview::new(&gpu, width, height);
         let blit = Blit::new(&gpu, &preview.view, format);

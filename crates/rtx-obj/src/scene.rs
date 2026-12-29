@@ -1,12 +1,12 @@
 use rtx_mat::Hit;
 use rtx_mat::HitRecord;
 use rtx_prim::F;
+use rtx_prim::KindSet;
 use rtx_prim::Range;
 use rtx_prim::Ray;
 
 use crate::BvhNode;
 use crate::Instance;
-use crate::PrimitiveSet;
 use crate::bvh;
 use crate::hit_unit_quad;
 use crate::hit_unit_sphere;
@@ -23,18 +23,18 @@ pub struct Scene<'a> {
     /// The hierarchy over `instances`, as returned by `bvh::build`.
     pub nodes: &'a [BvhNode],
 
-    primitives: PrimitiveSet,
+    primitives: KindSet,
 }
 
 impl<'a> Scene<'a> {
     pub fn new(instances: &'a [Instance], nodes: &'a [BvhNode]) -> Self {
-        Self::specialized(instances, nodes, PrimitiveSet::ALL)
+        Self::specialized(instances, nodes, KindSet::ALL)
     }
 
     pub fn specialized(
         instances: &'a [Instance],
         nodes: &'a [BvhNode],
-        primitives: PrimitiveSet,
+        primitives: KindSet,
     ) -> Self {
         Self {
             instances,

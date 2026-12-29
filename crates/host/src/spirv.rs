@@ -62,15 +62,4 @@ mod tests {
         assert!(!set_spec_constant(&mut words, 9, 42));
         assert_eq!(words, module());
     }
-
-    #[test]
-    fn the_compiled_shader_has_the_primitives_constant() {
-        let mut words = wgpu::util::make_spirv_raw(include_bytes!(env!("shader.spv"))).into_owned();
-
-        assert!(set_spec_constant(
-            &mut words,
-            crate::gpu::PRIMITIVES_SPEC_ID,
-            1
-        ));
-    }
 }

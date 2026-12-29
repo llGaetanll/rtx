@@ -249,7 +249,7 @@ impl LiveApp {
         let accumulator = Accumulator::tiled(
             &gpu,
             &Tiling::new(&gpu.device, width, height),
-            scene_buffers.primitives,
+            scene_buffers.specialization,
         )?;
         let blit = Blit::new(&gpu, accumulator.view(), swapchain_format);
 

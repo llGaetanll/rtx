@@ -97,7 +97,7 @@ impl Session {
 
         let scene = scene_data::load(&current.scene_path)?;
         let scene_buffers = gpu.upload_scene(&scene);
-        let render_pipeline = gpu.create_pipeline(format, scene_buffers.primitives);
+        let render_pipeline = gpu.create_pipeline(format, scene_buffers.specialization);
 
         log::info!(
             "Running benchmark '{}' (scene: {})",
@@ -159,7 +159,7 @@ impl Session {
         self.scene_buffers = self.gpu.upload_scene(&scene);
         self.render_pipeline = self
             .gpu
-            .create_pipeline(self.format, self.scene_buffers.primitives);
+            .create_pipeline(self.format, self.scene_buffers.specialization);
 
         self.camera_path = next.def.camera.path(next.def.output.frames);
         self.tracks = next.def.camera.tracks();

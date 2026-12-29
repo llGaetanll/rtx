@@ -9,6 +9,7 @@ use rtx_obj::Light;
 use rtx_obj::Lights;
 use rtx_obj::Scene;
 use rtx_prim::Color;
+use rtx_prim::KindSet;
 use rtx_prim::Point3;
 use rtx_prim::RandState;
 use rtx_prim::Ray;
@@ -104,6 +105,7 @@ impl Fixture {
                 metals: &self.metals,
                 dielectrics: &[],
                 diffuse_lights: &self.diffuse_lights,
+                kinds: KindSet::ALL,
             },
             TextureTable {
                 solids: &self.solids,

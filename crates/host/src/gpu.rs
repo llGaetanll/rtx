@@ -3,12 +3,11 @@ use std::error::Error;
 use std::ops::Range;
 use std::time::Instant;
 
-use rtx_obj::PrimitiveSet;
 use wgpu::InstanceDescriptor;
 use wgpu::{self};
 
 use crate::band_height::BandHeight;
-use crate::spirv;
+use crate::specialization::Specialization;
 
 /// Format of the image that passes are summed into.
 const ACCUM_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba32Float;
@@ -31,8 +30,6 @@ pub const FRAGMENT_ENTRY: &str = "trace_fs";
 
 const SHADER: &[u8] = include_bytes!(env!("shader.spv"));
 
-pub const PRIMITIVES_SPEC_ID: u32 = 0;
-
 /// Number of storage buffers a scene is bound as.
 const SCENE_BINDINGS: u32 = 8;
 
@@ -48,7 +45,7 @@ pub struct GpuContext {
 /// A scene uploaded to the GPU.
 pub struct SceneBuffers {
     pub bind_group: wgpu::BindGroup,
-    pub primitives: PrimitiveSet,
+    pub specialization: Specialization,
 
     /// Keeps the buffers behind `bind_group` alive.
     _buffers: Vec<wgpu::Buffer>,
@@ -251,21 +248,15 @@ impl GpuContext {
 
         SceneBuffers {
             bind_group,
-            primitives: PrimitiveSet::of(&scene.instances),
+            specialization: Specialization::of(scene),
             _buffers: buffers,
         }
     }
 
-    fn trace_module(&self, primitives: PrimitiveSet) -> wgpu::ShaderModule {
+    fn trace_module(&self, specialization: Specialization) -> wgpu::ShaderModule {
         let mut words = wgpu::util::make_spirv_raw(SHADER).into_owned();
-        assert!(
-            spirv::set_spec_constant(&mut words, PRIMITIVES_SPEC_ID, primitives.bits()),
-            "the shader has no constant for the primitives to trace"
-        );
-        log::debug!(
-            "specialized the shader for primitives {:#b}",
-            primitives.bits()
-        );
+        specialization.apply(&mut words);
+        log::debug!("specialized the shader for {specialization:?}");
 
         create_module(&self.device, Cow::Owned(words))
     }
@@ -275,9 +266,9 @@ impl GpuContext {
     pub fn create_pipeline(
         &self,
         format: wgpu::TextureFormat,
-        primitives: PrimitiveSet,
+        specialization: Specialization,
     ) -> wgpu::RenderPipeline {
-        self.create_pipeline_with_blend(format, primitives, Some(wgpu::BlendState::REPLACE))
+        self.create_pipeline_with_blend(format, specialization, Some(wgpu::BlendState::REPLACE))
     }
 
     /// A pipeline that traces a scene into a target of the given format, combining with
@@ -285,10 +276,10 @@ impl GpuContext {
     pub fn create_pipeline_with_blend(
         &self,
         format: wgpu::TextureFormat,
-        primitives: PrimitiveSet,
+        specialization: Specialization,
         blend: Option<wgpu::BlendState>,
     ) -> wgpu::RenderPipeline {
-        let trace_module = self.trace_module(primitives);
+        let trace_module = self.trace_module(specialization);
         let pipeline_layout = self
             .device
             .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -342,7 +333,7 @@ impl GpuContext {
         mut on_tile_done: impl FnMut(&Accumulator),
     ) -> Result<Vec<f32>, Box<dyn Error>> {
         let tiling = Tiling::new(&self.device, req.width, req.height);
-        let mut accumulator = Accumulator::tiled(self, &tiling, req.scene.primitives)?;
+        let mut accumulator = Accumulator::tiled(self, &tiling, req.scene.specialization)?;
 
         let pixels = (req.width as usize) * (req.height as usize) * 4;
         let mut image = vec![0.0; pixels];
@@ -573,7 +564,7 @@ impl Accumulator {
     pub fn tiled(
         gpu: &GpuContext,
         tiling: &Tiling,
-        primitives: PrimitiveSet,
+        specialization: Specialization,
     ) -> Result<Self, Box<dyn Error>> {
         let first = tiling
             .tiles()
@@ -587,7 +578,7 @@ impl Accumulator {
             tiling.tile_width,
             tiling.tile_height,
             first,
-            primitives,
+            specialization,
         )
     }
 
@@ -600,7 +591,7 @@ impl Accumulator {
         tile_width: u32,
         tile_height: u32,
         tile: Tile,
-        primitives: PrimitiveSet,
+        specialization: Specialization,
     ) -> Result<Self, Box<dyn Error>> {
         let (width, height) = (tile_width, tile_height);
 
@@ -613,7 +604,7 @@ impl Accumulator {
         };
         let pipeline = gpu.create_pipeline_with_blend(
             ACCUM_FORMAT,
-            primitives,
+            specialization,
             Some(wgpu::BlendState {
                 color: additive,
                 alpha: additive,
