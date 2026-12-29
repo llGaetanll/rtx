@@ -12,7 +12,7 @@ color = [0.045, 0.06, 0.08]
 
 [materials.dome]
 type = "lambertian"
-color = [0.75, 0.76, 0.78]
+color = [0.88, 0.89, 0.9]
 
 [materials.check_light]
 type = "lambertian"
@@ -27,869 +27,521 @@ type = "metal"
 color = [0.95, 0.95, 0.96]
 fuzz = 0.0
 
+[materials.glaze]
+type = "dielectric"
+ior = 1.5
+
 [materials.lamp]
 type = "diffuse_light"
-color = [18, 18, 18]
+color = [4.5, 4.5, 4.5]
 
 [materials.glow]
 type = "diffuse_light"
-color = [17, 17, 17]
+color = [11, 11, 11]
 
 [[objects]]
 name = "mirror ball"
 type = "sphere"
 material = "mirror"
-center = [0, 5, 0]
-radius = 2.2
+center = [0, 1.75, 0]
+radius = 1.75
 
 [[objects]]
 name = "blue wall"
 type = "box"
 material = "blue"
-min = [-5.2, -0.2, -5.2]
-max = [-5, 10, 5]
+min = [-5.3, -0.3, -2.5]
+max = [-5, 5, 5]
 
 [[objects]]
 name = "gray wall"
 type = "box"
 material = "gray"
-min = [-5, -0.2, -5.2]
-max = [5, 10, -5]
+min = [-2.5, -0.3, -5.3]
+max = [5, 5, -5]
 
 [[objects]]
-name = "floor slab"
-type = "box"
-material = "gray"
-min = [-5, -0.2, -5]
-max = [5, -0.002, 5]
+name = "glaze"
+type = "cube"
+material = "glaze"
+min = [-4.997, -0.1, -4.997]
+max = [4.997, 0, 4.997]
 
 [[objects]]
 name = "softbox"
 type = "quad"
 material = "lamp"
-corner = [2, 22, 5]
-u = [8, 0, 0]
-v = [0, 0, 8]
+corner = [-3, 11, -3]
+u = [6, 0, 0]
+v = [0, 0, 6]
 
 [[objects]]
 name = "glow behind the blue wall"
 type = "quad"
 material = "glow"
-corner = [-6.2, 1, -4]
-u = [0, 0, 8]
-v = [0, 8, 0]
+corner = [-6.3, 0.5, 0.5]
+u = [0, 0, 4]
+v = [0, 4, 0]
 
 [[objects]]
 name = "glow behind the gray wall"
 type = "quad"
 material = "glow"
-corner = [-4, 1, -6.2]
-u = [8, 0, 0]
-v = [0, 8, 0]
+corner = [0.5, 0.5, -6.3]
+u = [0, 4, 0]
+v = [4, 0, 0]
 
 [[objects]]
 name = "studio dome"
 type = "sphere"
 material = "dome"
 center = [0, 0, 0]
-radius = 30.0
+radius = 18
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_light"
-corner = [-5, 0, -5]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [-5, -0.3, -5]
+max = [-3.75, -0.003, -3.75]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_dark"
-corner = [-5, 0, -4]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [-5, -0.3, -3.75]
+max = [-3.75, -0.003, -2.5]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_light"
-corner = [-5, 0, -3]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [-5, -0.3, -2.5]
+max = [-3.75, -0.003, -1.25]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_dark"
-corner = [-5, 0, -2]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [-5, -0.3, -1.25]
+max = [-3.75, -0.003, 0]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_light"
-corner = [-5, 0, -1]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [-5, -0.3, 0]
+max = [-3.75, -0.003, 1.25]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_dark"
-corner = [-5, 0, 0]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [-5, -0.3, 1.25]
+max = [-3.75, -0.003, 2.5]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_light"
-corner = [-5, 0, 1]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [-5, -0.3, 2.5]
+max = [-3.75, -0.003, 3.75]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_dark"
-corner = [-5, 0, 2]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [-5, -0.3, 3.75]
+max = [-3.75, -0.003, 5]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
+material = "check_dark"
+min = [-3.75, -0.3, -5]
+max = [-2.5, -0.003, -3.75]
+
+[[objects]]
+name = "check"
+type = "cube"
 material = "check_light"
-corner = [-5, 0, 3]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [-3.75, -0.3, -3.75]
+max = [-2.5, -0.003, -2.5]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_dark"
-corner = [-5, 0, 4]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [-3.75, -0.3, -2.5]
+max = [-2.5, -0.003, -1.25]
 
 [[objects]]
 name = "check"
-type = "quad"
-material = "check_dark"
-corner = [-4, 0, -5]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
+type = "cube"
 material = "check_light"
-corner = [-4, 0, -4]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [-3.75, -0.3, -1.25]
+max = [-2.5, -0.003, 0]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_dark"
-corner = [-4, 0, -3]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [-3.75, -0.3, 0]
+max = [-2.5, -0.003, 1.25]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_light"
-corner = [-4, 0, -2]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [-3.75, -0.3, 1.25]
+max = [-2.5, -0.003, 2.5]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_dark"
-corner = [-4, 0, -1]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [-3.75, -0.3, 2.5]
+max = [-2.5, -0.003, 3.75]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_light"
-corner = [-4, 0, 0]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [-3.75, -0.3, 3.75]
+max = [-2.5, -0.003, 5]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
+material = "check_light"
+min = [-2.5, -0.3, -5]
+max = [-1.25, -0.003, -3.75]
+
+[[objects]]
+name = "check"
+type = "cube"
 material = "check_dark"
-corner = [-4, 0, 1]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [-2.5, -0.3, -3.75]
+max = [-1.25, -0.003, -2.5]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_light"
-corner = [-4, 0, 2]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [-2.5, -0.3, -2.5]
+max = [-1.25, -0.003, -1.25]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_dark"
-corner = [-4, 0, 3]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [-2.5, -0.3, -1.25]
+max = [-1.25, -0.003, 0]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_light"
-corner = [-4, 0, 4]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [-2.5, -0.3, 0]
+max = [-1.25, -0.003, 1.25]
 
 [[objects]]
 name = "check"
-type = "quad"
-material = "check_light"
-corner = [-3, 0, -5]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
+type = "cube"
 material = "check_dark"
-corner = [-3, 0, -4]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [-2.5, -0.3, 1.25]
+max = [-1.25, -0.003, 2.5]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_light"
-corner = [-3, 0, -3]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [-2.5, -0.3, 2.5]
+max = [-1.25, -0.003, 3.75]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_dark"
-corner = [-3, 0, -2]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [-2.5, -0.3, 3.75]
+max = [-1.25, -0.003, 5]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
+material = "check_dark"
+min = [-1.25, -0.3, -5]
+max = [0, -0.003, -3.75]
+
+[[objects]]
+name = "check"
+type = "cube"
 material = "check_light"
-corner = [-3, 0, -1]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [-1.25, -0.3, -3.75]
+max = [0, -0.003, -2.5]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_dark"
-corner = [-3, 0, 0]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [-1.25, -0.3, -2.5]
+max = [0, -0.003, -1.25]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_light"
-corner = [-3, 0, 1]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [-1.25, -0.3, -1.25]
+max = [0, -0.003, 0]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_dark"
-corner = [-3, 0, 2]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [-1.25, -0.3, 0]
+max = [0, -0.003, 1.25]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_light"
-corner = [-3, 0, 3]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [-1.25, -0.3, 1.25]
+max = [0, -0.003, 2.5]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_dark"
-corner = [-3, 0, 4]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [-1.25, -0.3, 2.5]
+max = [0, -0.003, 3.75]
 
 [[objects]]
 name = "check"
-type = "quad"
-material = "check_dark"
-corner = [-2, 0, -5]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
+type = "cube"
 material = "check_light"
-corner = [-2, 0, -4]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [-1.25, -0.3, 3.75]
+max = [0, -0.003, 5]
 
 [[objects]]
 name = "check"
-type = "quad"
-material = "check_dark"
-corner = [-2, 0, -3]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
+type = "cube"
 material = "check_light"
-corner = [-2, 0, -2]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [0, -0.3, -5]
+max = [1.25, -0.003, -3.75]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_dark"
-corner = [-2, 0, -1]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [0, -0.3, -3.75]
+max = [1.25, -0.003, -2.5]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_light"
-corner = [-2, 0, 0]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [0, -0.3, -2.5]
+max = [1.25, -0.003, -1.25]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_dark"
-corner = [-2, 0, 1]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [0, -0.3, -1.25]
+max = [1.25, -0.003, 0]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_light"
-corner = [-2, 0, 2]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [0, -0.3, 0]
+max = [1.25, -0.003, 1.25]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_dark"
-corner = [-2, 0, 3]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [0, -0.3, 1.25]
+max = [1.25, -0.003, 2.5]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_light"
-corner = [-2, 0, 4]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [0, -0.3, 2.5]
+max = [1.25, -0.003, 3.75]
 
 [[objects]]
 name = "check"
-type = "quad"
-material = "check_light"
-corner = [-1, 0, -5]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
+type = "cube"
 material = "check_dark"
-corner = [-1, 0, -4]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [0, -0.3, 3.75]
+max = [1.25, -0.003, 5]
 
 [[objects]]
 name = "check"
-type = "quad"
-material = "check_light"
-corner = [-1, 0, -3]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
+type = "cube"
 material = "check_dark"
-corner = [-1, 0, -2]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [1.25, -0.3, -5]
+max = [2.5, -0.003, -3.75]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_light"
-corner = [-1, 0, -1]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [1.25, -0.3, -3.75]
+max = [2.5, -0.003, -2.5]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_dark"
-corner = [-1, 0, 0]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [1.25, -0.3, -2.5]
+max = [2.5, -0.003, -1.25]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_light"
-corner = [-1, 0, 1]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [1.25, -0.3, -1.25]
+max = [2.5, -0.003, 0]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_dark"
-corner = [-1, 0, 2]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [1.25, -0.3, 0]
+max = [2.5, -0.003, 1.25]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_light"
-corner = [-1, 0, 3]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [1.25, -0.3, 1.25]
+max = [2.5, -0.003, 2.5]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_dark"
-corner = [-1, 0, 4]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [1.25, -0.3, 2.5]
+max = [2.5, -0.003, 3.75]
 
 [[objects]]
 name = "check"
-type = "quad"
-material = "check_dark"
-corner = [0, 0, -5]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
+type = "cube"
 material = "check_light"
-corner = [0, 0, -4]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [1.25, -0.3, 3.75]
+max = [2.5, -0.003, 5]
 
 [[objects]]
 name = "check"
-type = "quad"
-material = "check_dark"
-corner = [0, 0, -3]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
+type = "cube"
 material = "check_light"
-corner = [0, 0, -2]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [2.5, -0.3, -5]
+max = [3.75, -0.003, -3.75]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_dark"
-corner = [0, 0, -1]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [2.5, -0.3, -3.75]
+max = [3.75, -0.003, -2.5]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_light"
-corner = [0, 0, 0]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [2.5, -0.3, -2.5]
+max = [3.75, -0.003, -1.25]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_dark"
-corner = [0, 0, 1]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [2.5, -0.3, -1.25]
+max = [3.75, -0.003, 0]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_light"
-corner = [0, 0, 2]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [2.5, -0.3, 0]
+max = [3.75, -0.003, 1.25]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_dark"
-corner = [0, 0, 3]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [2.5, -0.3, 1.25]
+max = [3.75, -0.003, 2.5]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_light"
-corner = [0, 0, 4]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [2.5, -0.3, 2.5]
+max = [3.75, -0.003, 3.75]
 
 [[objects]]
 name = "check"
-type = "quad"
-material = "check_light"
-corner = [1, 0, -5]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
+type = "cube"
 material = "check_dark"
-corner = [1, 0, -4]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [2.5, -0.3, 3.75]
+max = [3.75, -0.003, 5]
 
 [[objects]]
 name = "check"
-type = "quad"
-material = "check_light"
-corner = [1, 0, -3]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
+type = "cube"
 material = "check_dark"
-corner = [1, 0, -2]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [3.75, -0.3, -5]
+max = [5, -0.003, -3.75]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_light"
-corner = [1, 0, -1]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [3.75, -0.3, -3.75]
+max = [5, -0.003, -2.5]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_dark"
-corner = [1, 0, 0]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [3.75, -0.3, -2.5]
+max = [5, -0.003, -1.25]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_light"
-corner = [1, 0, 1]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [3.75, -0.3, -1.25]
+max = [5, -0.003, 0]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_dark"
-corner = [1, 0, 2]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [3.75, -0.3, 0]
+max = [5, -0.003, 1.25]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_light"
-corner = [1, 0, 3]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [3.75, -0.3, 1.25]
+max = [5, -0.003, 2.5]
 
 [[objects]]
 name = "check"
-type = "quad"
+type = "cube"
 material = "check_dark"
-corner = [1, 0, 4]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [3.75, -0.3, 2.5]
+max = [5, -0.003, 3.75]
 
 [[objects]]
 name = "check"
-type = "quad"
-material = "check_dark"
-corner = [2, 0, -5]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
+type = "cube"
 material = "check_light"
-corner = [2, 0, -4]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
-material = "check_dark"
-corner = [2, 0, -3]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
-material = "check_light"
-corner = [2, 0, -2]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
-material = "check_dark"
-corner = [2, 0, -1]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
-material = "check_light"
-corner = [2, 0, 0]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
-material = "check_dark"
-corner = [2, 0, 1]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
-material = "check_light"
-corner = [2, 0, 2]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
-material = "check_dark"
-corner = [2, 0, 3]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
-material = "check_light"
-corner = [2, 0, 4]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
-material = "check_light"
-corner = [3, 0, -5]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
-material = "check_dark"
-corner = [3, 0, -4]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
-material = "check_light"
-corner = [3, 0, -3]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
-material = "check_dark"
-corner = [3, 0, -2]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
-material = "check_light"
-corner = [3, 0, -1]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
-material = "check_dark"
-corner = [3, 0, 0]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
-material = "check_light"
-corner = [3, 0, 1]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
-material = "check_dark"
-corner = [3, 0, 2]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
-material = "check_light"
-corner = [3, 0, 3]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
-material = "check_dark"
-corner = [3, 0, 4]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
-material = "check_dark"
-corner = [4, 0, -5]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
-material = "check_light"
-corner = [4, 0, -4]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
-material = "check_dark"
-corner = [4, 0, -3]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
-material = "check_light"
-corner = [4, 0, -2]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
-material = "check_dark"
-corner = [4, 0, -1]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
-material = "check_light"
-corner = [4, 0, 0]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
-material = "check_dark"
-corner = [4, 0, 1]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
-material = "check_light"
-corner = [4, 0, 2]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
-material = "check_dark"
-corner = [4, 0, 3]
-u = [1, 0, 0]
-v = [0, 0, 1]
-
-[[objects]]
-name = "check"
-type = "quad"
-material = "check_light"
-corner = [4, 0, 4]
-u = [1, 0, 0]
-v = [0, 0, 1]
+min = [3.75, -0.3, 3.75]
+max = [5, -0.003, 5]
