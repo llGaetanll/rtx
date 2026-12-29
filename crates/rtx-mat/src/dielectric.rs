@@ -58,7 +58,7 @@ impl Material for Dielectric {
         let unit_dir = incoming.dir().normalize();
 
         let cos_theta = (-unit_dir).dot(hit.norm).min(1.);
-        let sin_theta = 1. - cos_theta * cos_theta;
+        let sin_theta = (1. - cos_theta * cos_theta).sqrt();
 
         let cannot_refract = r * sin_theta > 1.0;
         let d: F = rand::rand_f(state);
