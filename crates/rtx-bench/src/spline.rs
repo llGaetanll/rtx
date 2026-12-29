@@ -2,12 +2,15 @@ use glam::Vec3;
 use serde::Deserialize;
 use serde::Serialize;
 
+/// A smooth curve through a series of points. The first and last points are not on the
+/// curve and only shape its ends.
 #[derive(Serialize, Deserialize, Clone)]
 pub struct CatmullRomSpline {
     points: Vec<Vec3>,
 }
 
 impl CatmullRomSpline {
+    /// A spline over the given points, of which there must be at least four.
     pub fn new(points: Vec<Vec3>) -> Self {
         debug_assert!(
             points.len() >= 4,
@@ -16,6 +19,8 @@ impl CatmullRomSpline {
         Self { points }
     }
 
+    /// The point at `t`, clamped to between 0 at the second point and 1 at the second to
+    /// last. Each segment takes an equal share of `t`.
     pub fn evaluate(&self, t: f32) -> Vec3 {
         let n = self.points.len();
         let num_segments = n - 3;
@@ -35,6 +40,8 @@ impl CatmullRomSpline {
     }
 }
 
+/// The point at `t` on the segment from `p1` to `p2`, with `p0` and `p3` as their
+/// neighbors.
 fn catmull_rom(p0: Vec3, p1: Vec3, p2: Vec3, p3: Vec3, t: f32) -> Vec3 {
     let t2 = t * t;
     let t3 = t2 * t;

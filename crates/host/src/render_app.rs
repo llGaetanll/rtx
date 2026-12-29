@@ -15,18 +15,24 @@ use crate::gpu::AccumulatedRender;
 use crate::gpu::GpuContext;
 use crate::scene_data;
 
+/// Most rays per pixel to trace in one pass.
 const SAMPLES_PER_PASS: u32 = 8;
 
+/// Directory images are saved to.
 const OUTPUT_DIR: &str = "renders";
 
+/// How a sample count is divided into passes.
 #[derive(Copy, Clone)]
 pub struct RenderPlan {
     pub passes: u32,
     pub samples_per_pass: u32,
+
+    /// Rays per pixel over all passes, which can exceed the number requested.
     pub samples: u32,
 }
 
 impl RenderPlan {
+    /// Divide `requested` samples into equal passes, rounding the total up as needed.
     fn new(name: &str, requested: u32) -> Self {
         let passes = requested.div_ceil(SAMPLES_PER_PASS);
         let samples_per_pass = requested.div_ceil(passes);
@@ -46,6 +52,7 @@ impl RenderPlan {
     }
 }
 
+/// Convert linear RGBA floats to an opaque 8 bit sRGB image.
 fn encode_srgb(accumulated: &[f32], width: u32, height: u32) -> image::RgbaImage {
     let mut bytes = Vec::with_capacity((width * height * 4) as usize);
 
@@ -59,6 +66,7 @@ fn encode_srgb(accumulated: &[f32], width: u32, height: u32) -> image::RgbaImage
     image::RgbaImage::from_raw(width, height, bytes).expect("Failed to build image from pixel data")
 }
 
+/// The sRGB encoding of a linear value, clamped to between 0 and 1.
 fn linear_to_srgb(linear: f32) -> f32 {
     let linear = linear.clamp(0.0, 1.0);
 
@@ -69,6 +77,7 @@ fn linear_to_srgb(linear: f32) -> f32 {
     }
 }
 
+/// A duration in its largest one or two units, such as `1h05m` or `42s`.
 pub fn format_duration(duration: Duration) -> String {
     let total = duration.as_secs();
     let (hours, minutes, seconds) = (total / 3600, (total % 3600) / 60, total % 60);
@@ -84,11 +93,18 @@ pub fn format_duration(duration: Duration) -> String {
     }
 }
 
+/// Tracks and logs how far along a render is, counted in passes over single tiles.
 pub struct Progress {
     plan: RenderPlan,
     tiles: u32,
+
+    /// Rays traced by one pass over an average tile.
     samples_per_tile_pass: u64,
+
+    /// Passes finished so far, over all tiles.
     tile_passes_done: u32,
+
+    /// The tile being drawn, counted from one.
     tile: u32,
     start: Instant,
 }
@@ -107,16 +123,19 @@ impl Progress {
         }
     }
 
+    /// Passes needed over all tiles.
     fn total_tile_passes(&self) -> u32 {
         self.plan.passes * self.tiles
     }
 
+    /// Average speed so far, in millions of rays per second.
     fn msamples_per_second(&self) -> f64 {
         (self.samples_per_tile_pass * self.tile_passes_done as u64) as f64
             / self.start.elapsed().as_secs_f64()
             / 1e6
     }
 
+    /// Log how the image is divided, if there is more than one tile.
     pub fn log_tiling(&self, tile_width: u32, tile_height: u32) {
         if self.tiles > 1 {
             log::info!(
@@ -128,10 +147,13 @@ impl Progress {
         }
     }
 
+    /// Report later passes as belonging to the next tile.
     pub fn next_tile(&mut self) {
         self.tile += 1;
     }
 
+    /// Record a finished pass and log it with an estimate of the time left. `done` is the
+    /// number of passes finished on the current tile.
     pub fn log_pass(&mut self, done: u32) {
         self.tile_passes_done += 1;
 
@@ -157,6 +179,7 @@ impl Progress {
         );
     }
 
+    /// Log where the image was saved and how long it took.
     pub fn log_saved(&self, path: &Path) {
         log::info!(
             "saved {} ({} spp in {}, {:.1} Msamples/s avg)",
@@ -168,6 +191,7 @@ impl Progress {
     }
 }
 
+/// Save linear RGBA floats as a PNG with a timestamped name and return its path.
 pub fn save(
     name: &str,
     accumulated: &[f32],
@@ -183,6 +207,7 @@ pub fn save(
     Ok(path)
 }
 
+/// Log what is about to be rendered.
 pub fn log_start(name: &str, scene_path: &Path, def: &ImageConfig, plan: RenderPlan) {
     log::info!(
         "rendering {} ({}) {}x{} {} spp {} bounces",
@@ -195,6 +220,8 @@ pub fn log_start(name: &str, scene_path: &Path, def: &ImageConfig, plan: RenderP
     );
 }
 
+/// Render a scene through an image config and save the result, showing it in a window
+/// when `preview` is set.
 pub fn run_render(
     scene_path: &Path,
     config_path: &Path,

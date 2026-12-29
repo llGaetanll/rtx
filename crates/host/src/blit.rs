@@ -1,5 +1,6 @@
 use crate::gpu::GpuContext;
 
+/// Draws an accumulated float image into a window.
 pub struct Blit {
     pipeline: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
@@ -7,6 +8,7 @@ pub struct Blit {
 }
 
 impl Blit {
+    /// A blit of the image `accumulated` to targets of the given format.
     pub fn new(
         gpu: &GpuContext,
         accumulated: &wgpu::TextureView,
@@ -79,10 +81,12 @@ impl Blit {
         }
     }
 
+    /// Switch to drawing a different image.
     pub fn rebind(&mut self, gpu: &GpuContext, accumulated: &wgpu::TextureView) {
         self.bind_group = Self::bind_group(gpu, &self.layout, accumulated);
     }
 
+    /// Bind an image for the shader to read.
     fn bind_group(
         gpu: &GpuContext,
         layout: &wgpu::BindGroupLayout,
@@ -98,6 +102,7 @@ impl Blit {
         })
     }
 
+    /// Record drawing the image over the whole of `target`, with black margins.
     pub fn draw(
         &self,
         encoder: &mut wgpu::CommandEncoder,
@@ -130,6 +135,8 @@ impl Blit {
     }
 }
 
+/// The format to configure a window surface with. It is sRGB if one is available, since
+/// the shaders write linear color and leave the encoding to the surface.
 pub fn surface_format(surface: &wgpu::Surface<'_>, adapter: &wgpu::Adapter) -> wgpu::TextureFormat {
     let capabilities = surface.get_capabilities(adapter);
     let format = capabilities

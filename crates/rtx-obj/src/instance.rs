@@ -13,20 +13,32 @@ use rtx_prim::Vec3;
 #[cfg(target_arch = "spirv")]
 use spirv_std::num_traits::Float;
 
+/// The values of `Instance::kind`. Integers rather than an enum because every bit
+/// pattern of an uploaded type has to be valid.
 pub mod primitive_kind {
     pub const SPHERE: u32 = 0;
     pub const QUAD: u32 = 1;
 }
 
+/// A unit primitive placed in the world by a transform.
 #[derive(Clone, Copy)]
 #[repr(C)]
 pub struct Instance {
+    /// Maps world space to the primitive's own space.
     pub inv_transform: Mat4,
+
+    /// The material of the surface.
     pub material: MaterialInfo,
+
+    /// Which primitive this is, from `primitive_kind`.
     pub kind: u32,
+
+    /// Index of this surface in the light buffer, or `NOT_A_LIGHT`.
     pub light_index: u32,
 }
 
+// SAFETY: `repr(C)` over floats and integers, with every bit pattern valid. The size
+// assertion below rules out padding.
 unsafe impl Zeroable for Instance {}
 unsafe impl Pod for Instance {}
 
@@ -45,6 +57,7 @@ impl Default for Instance {
 }
 
 impl Instance {
+    /// An instance of the primitive `kind`, moved into the world by `transform`.
     pub fn new(kind: u32, transform: Mat4, material: MaterialInfo) -> Self {
         Self {
             inv_transform: transform.inverse(),
@@ -54,11 +67,14 @@ impl Instance {
         }
     }
 
+    /// A sphere with the given center and radius.
     pub fn sphere(center: Point3, radius: F, material: MaterialInfo) -> Self {
         let transform = Mat4::from_translation(center) * Mat4::from_scale(Vec3::splat(radius));
         Self::new(primitive_kind::SPHERE, transform, material)
     }
 
+    /// A box in world space containing the instance. It bounds the transformed corners
+    /// of the unit primitive, so it can be larger than a rotated sphere needs.
     pub fn world_bbox(&self) -> Aabb {
         let transform = self.inv_transform.inverse();
 
@@ -85,10 +101,13 @@ impl Instance {
         Aabb::from_points(min, max)
     }
 
+    /// A parallelogram with a corner at `q` and edges `u` and `v`. Its front faces along
+    /// `u` cross `v`.
     pub fn quad(q: Point3, u: Vec3, v: Vec3, material: MaterialInfo) -> Self {
         Self::quad_transformed(Mat4::IDENTITY, q, u, v, material)
     }
 
+    /// A parallelogram as built by `quad`, with `xform` applied on top.
     pub fn quad_transformed(
         xform: Mat4,
         q: Point3,
@@ -107,6 +126,8 @@ impl Instance {
     }
 }
 
+/// The six outward facing sides of the box between corners `a` and `b`, after
+/// applying `xform`. Each is a corner and the two edges leading away from it.
 pub fn box_quads(a: Point3, b: Point3, xform: Mat4) -> [(Point3, Vec3, Vec3); 6] {
     let min = a.min(b);
     let max = a.max(b);
@@ -123,6 +144,7 @@ pub fn box_quads(a: Point3, b: Point3, xform: Mat4) -> [(Point3, Vec3, Vec3); 6]
         )
     };
 
+    // Spelled out because rust-gpu cannot compile `array::map`.
     [
         face(Point3::new(min.x, min.y, max.z), dx, dy),
         face(Point3::new(max.x, min.y, max.z), -dz, dy),
@@ -133,6 +155,8 @@ pub fn box_quads(a: Point3, b: Point3, xform: Mat4) -> [(Point3, Vec3, Vec3); 6]
     ]
 }
 
+/// Test a ray against the unit sphere at the origin. On a hit, `rec` holds the point,
+/// normal and surface coordinates in object space.
 pub fn hit_unit_sphere(ray: &Ray, t_int: &mut Range<F>, rec: &mut HitRecord) -> bool {
     let oc: Vec3 = -ray.orig();
 
@@ -173,6 +197,9 @@ pub fn hit_unit_sphere(ray: &Ray, t_int: &mut Range<F>, rec: &mut HitRecord) -> 
     true
 }
 
+/// Test a ray against the unit square in the XY plane, with corners at the origin and
+/// (1, 1, 0). On a hit, `rec` holds the point, normal and surface coordinates in
+/// object space.
 pub fn hit_unit_quad(ray: &Ray, t_int: &mut Range<F>, rec: &mut HitRecord) -> bool {
     const EPSILON: F = 1e-8;
 
@@ -193,6 +220,7 @@ pub fn hit_unit_quad(ray: &Ray, t_int: &mut Range<F>, rec: &mut HitRecord) -> bo
     let alpha = intersect.x;
     let beta = intersect.y;
 
+    // rust-gpu cannot compile `RangeInclusive::contains`.
     #[allow(clippy::manual_range_contains)]
     if alpha < 0.0 || alpha > 1.0 || beta < 0.0 || beta > 1.0 {
         return false;
@@ -207,12 +235,15 @@ pub fn hit_unit_quad(ray: &Ray, t_int: &mut Range<F>, rec: &mut HitRecord) -> bo
     true
 }
 
+/// A world space ray in object space. Its direction is not normalized, so `t` means
+/// the same along both.
 pub fn transform_ray_to_object(ray: &Ray, inv_transform: &Mat4) -> Ray {
     let orig = (*inv_transform * ray.orig().extend(1.0)).truncate();
     let dir = (*inv_transform * ray.dir().extend(0.0)).truncate();
     Ray::new(orig, dir, ray.time())
 }
 
+/// Convert a hit found in object space to world space.
 pub fn transform_hit_to_world(rec: &mut HitRecord, inv_transform: &Mat4, world_ray: &Ray) {
     rec.p = world_ray.at(rec.t);
 

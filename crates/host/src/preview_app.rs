@@ -26,12 +26,16 @@ use crate::scene_data;
 use crate::window_surface::WindowSurface;
 use crate::window_surface::WindowSurfaceBuilder;
 
+/// Largest size the window opens at.
 const MAX_WINDOW: (f64, f64) = (1280.0, 720.0);
 
+/// Largest size of the preview image.
 const MAX_PREVIEW: (f64, f64) = (1600.0, 1600.0);
 
 const PREVIEW_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 
+/// The size of the preview of a `width` by `height` image. It keeps the aspect ratio and
+/// is never larger than the image.
 fn preview_size(width: u32, height: u32) -> (u32, u32) {
     let (max_width, max_height) = MAX_PREVIEW;
     let scale = (max_width / width as f64)
@@ -44,7 +48,9 @@ fn preview_size(width: u32, height: u32) -> (u32, u32) {
     )
 }
 
+/// A small copy of the whole image, which tiles are shrunk into as they are drawn.
 struct Preview {
+    /// Keeps the texture behind `view` alive.
     _texture: wgpu::Texture,
     view: wgpu::TextureView,
     pipeline: wgpu::RenderPipeline,
@@ -54,6 +60,7 @@ struct Preview {
 }
 
 impl Preview {
+    /// A black preview of an image of the given size.
     fn new(gpu: &GpuContext, image_width: u32, image_height: u32) -> Self {
         let (width, height) = preview_size(image_width, image_height);
 
@@ -144,6 +151,7 @@ impl Preview {
         preview
     }
 
+    /// Fill the preview with black.
     fn clear(&self, gpu: &GpuContext) {
         let mut encoder = gpu
             .device
@@ -169,6 +177,8 @@ impl Preview {
         gpu.queue.submit(Some(encoder.finish()));
     }
 
+    /// Copy the accumulator's current tile into its place in the preview. `image` is the size
+    /// of the whole image.
     fn update_tile(&self, gpu: &GpuContext, accumulator: &Accumulator, image: (u32, u32)) {
         let tile = accumulator.tile();
         let done = accumulator.passes_done();
@@ -231,6 +241,7 @@ impl Preview {
     }
 }
 
+/// The state of a render once its window is open.
 struct Ready {
     gpu: GpuContext,
     surface_config: wgpu::SurfaceConfiguration,
@@ -238,27 +249,39 @@ struct Ready {
     constants: shared::ShaderConstants,
     accumulator: Accumulator,
     tiling: Tiling,
+
+    /// Index of the tile being drawn, or the tile count once finished.
     tile: u32,
+
+    /// The whole image as linear RGBA floats, filled in as tiles finish.
     image: Vec<f32>,
     preview: Preview,
     blit: Blit,
     progress: Progress,
+
+    /// Declared after everything that holds a GPU handle, so that it is dropped last.
     window_surface: WindowSurface,
 }
 
 impl Ready {
+    /// The tile being drawn, or `None` once every tile is finished.
     fn current_tile(&self) -> Option<crate::gpu::Tile> {
         self.tiling.tiles().nth(self.tile as usize)
     }
 }
 
+/// A window showing a still image as it renders.
 pub struct PreviewApp {
     name: String,
     scene_path: PathBuf,
     image: ImageConfig,
     plan: RenderPlan,
+
+    /// `None` until the window is open.
     ready: Option<Ready>,
     saved: bool,
+
+    /// The failure that ended the event loop, for `run_preview` to return.
     error: Option<Box<dyn Error>>,
 }
 
@@ -275,6 +298,7 @@ impl PreviewApp {
         }
     }
 
+    /// Open the window, upload the scene and prepare the render.
     fn init(&mut self, event_loop: &ActiveEventLoop) -> Result<Ready, Box<dyn Error>> {
         let width = self.image.output.width;
         let height = self.image.output.height;
@@ -347,12 +371,14 @@ impl PreviewApp {
         })
     }
 
+    /// Whether every tile is finished.
     fn finished(&self) -> bool {
         self.ready
             .as_ref()
             .is_some_and(|ready| ready.tile >= ready.tiling.tile_count())
     }
 
+    /// Draw one more pass of the current tile, moving to the next once it has them all.
     fn render_pass(&mut self) -> Result<(), Box<dyn Error>> {
         let Some(ready) = self.ready.as_mut() else {
             return Ok(());
@@ -399,6 +425,7 @@ impl PreviewApp {
         Ok(())
     }
 
+    /// Draw the preview into the window.
     fn present(&mut self) {
         let Some(ready) = self.ready.as_ref() else {
             return;
@@ -438,6 +465,7 @@ impl PreviewApp {
         frame.present();
     }
 
+    /// Save the image if it is finished and has not been saved already.
     fn save(&mut self) {
         if self.saved || !self.finished() {
             return;
@@ -536,6 +564,7 @@ impl ApplicationHandler for PreviewApp {
     }
 }
 
+/// The window size for an image, keeping its aspect ratio within `MAX_WINDOW`.
 fn window_size(width: u32, height: u32) -> LogicalSize<f64> {
     let (max_width, max_height) = MAX_WINDOW;
     let scale = (max_width / width as f64)
@@ -545,6 +574,8 @@ fn window_size(width: u32, height: u32) -> LogicalSize<f64> {
     LogicalSize::new(width as f64 * scale, height as f64 * scale)
 }
 
+/// Render an image in a window that shows it accumulating, and save it once finished.
+/// Closing the window early discards it.
 pub fn run_preview(
     name: String,
     scene_path: PathBuf,

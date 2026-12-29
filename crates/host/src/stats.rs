@@ -6,11 +6,16 @@ use std::process::Command;
 
 use rtx_bench::Percentiles;
 
+/// Directory benchmark results are read from.
 const BENCH_RESULTS_DIR: &str = "bench/results";
 
+/// Terminal escape that dims text.
 const DIM: &str = "\x1b[2m";
+
+/// Terminal escape that restores normal text.
 const RESET: &str = "\x1b[0m";
 
+/// One benchmark run as a row of the table.
 struct Row {
     sha: String,
     benchmark: String,
@@ -19,10 +24,14 @@ struct Row {
     bounces: String,
     frames: String,
     percentiles: Percentiles,
+
+    /// How many commits are newer than this run's, or `None` if git does not know the
+    /// commit.
     age: Option<usize>,
 }
 
 impl Row {
+    /// The text columns, matching `TEXT_HEADERS`.
     fn cells(&self) -> [&str; 6] {
         [
             &self.sha,
@@ -34,6 +43,7 @@ impl Row {
         ]
     }
 
+    /// The time columns, matching `TIME_HEADERS`.
     fn times(&self) -> [u64; 7] {
         let p = &self.percentiles;
         [p.min, p.p1, p.p25, p.p50, p.p75, p.p99, p.max]
@@ -43,6 +53,8 @@ impl Row {
 const TEXT_HEADERS: [&str; 6] = ["sha", "benchmark", "size", "spp", "bnc", "frames"];
 const TIME_HEADERS: [&str; 7] = ["min", "p1", "p25", "p50", "p75", "p99", "max"];
 
+/// Each commit's position in the repository's history, counting from the newest. Empty
+/// if git fails.
 fn commit_ages() -> HashMap<String, usize> {
     let output = Command::new("git")
         .args(["rev-list", "--topo-order", "--all"])
@@ -60,10 +72,12 @@ fn commit_ages() -> HashMap<String, usize> {
         .collect()
 }
 
+/// The abbreviated form of a commit that results are stored under.
 fn short_sha(sha: &str) -> String {
     sha.chars().take(7).collect()
 }
 
+/// Print a table of all benchmark results, from the oldest commit to the newest.
 pub fn run_stats() -> Result<(), Box<dyn Error>> {
     let dir = Path::new(BENCH_RESULTS_DIR);
     if !dir.exists() {
@@ -113,6 +127,7 @@ pub fn run_stats() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// Print rows with aligned columns, dimming those with unknown commits.
 fn print_table(rows: &[Row]) {
     let times: Vec<[u64; 7]> = rows.iter().map(Row::times).collect();
 

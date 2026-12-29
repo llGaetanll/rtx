@@ -30,10 +30,13 @@ use crate::scene_data;
 use crate::window_surface::WindowSurface;
 use crate::window_surface::WindowSurfaceBuilder;
 
+/// How often the window title is refreshed.
 const TITLE_INTERVAL: Duration = Duration::from_millis(250);
 
+/// How long the camera has to be still before the view returns to full resolution.
 const MOVING_HOLD: Duration = Duration::from_millis(100);
 
+/// Which movement keys are held down.
 #[derive(Default)]
 struct KeysHeld {
     w: bool,
@@ -50,31 +53,49 @@ impl KeysHeld {
     }
 }
 
+/// The interactive window: a camera flown around a scene.
 pub struct LiveApp {
+    /// The config the view started from, which still supplies the lens settings.
     image: ImageConfig,
     scene_path: PathBuf,
     gpu: Option<GpuContext>,
     config: Option<wgpu::SurfaceConfiguration>,
+
+    /// Sums frames while the camera is still.
     accumulator: Option<Accumulator>,
     blit: Option<Blit>,
     scene_buffers: Option<SceneBuffers>,
     scene: crate::scene_data::SceneInfo,
+
+    /// Declared after everything that holds a GPU handle, so that it is dropped last.
     window_surface: Option<WindowSurface>,
     close_requested: bool,
     start: Instant,
     cursor_x: f32,
     cursor_y: f32,
     cam_pos: Vec3,
+
+    /// Rotation of the camera, which looks down its own negative Z axis.
     cam_orientation: Quat,
     keys_held: KeysHeld,
     last_cursor_x: f32,
     last_cursor_y: f32,
     last_frame: Instant,
+
+    /// The camera the accumulated frames were drawn from.
     drawn_pos: Vec3,
     drawn_orientation: Quat,
+
+    /// When the title was last refreshed.
     title_updated: Instant,
+
+    /// Frames drawn since then.
     frames_since_title: u32,
+
+    /// Whether the still view has reached `max_samples`, so tracing has stopped.
     converged: bool,
+
+    /// When the camera last moved, or `None` if it never has.
     last_moved: Option<Instant>,
 }
 
@@ -112,6 +133,8 @@ impl LiveApp {
         }
     }
 
+    /// Move and turn the camera according to the keys held and the cursor's movement since
+    /// the last call.
     fn update_camera(&mut self) {
         let now = Instant::now();
         let dt = now.duration_since(self.last_frame).as_secs_f32().min(0.1);
@@ -180,14 +203,17 @@ impl LiveApp {
         );
     }
 
+    /// The direction the camera faces.
     fn cam_dir(&self) -> Vec3 {
         self.cam_orientation * Vec3::NEG_Z
     }
 
+    /// The camera's up direction.
     fn cam_vup(&self) -> Vec3 {
         self.cam_orientation * Vec3::Y
     }
 
+    /// Open the window and upload the scene.
     async fn init(&mut self, event_loop: &ActiveEventLoop) -> Result<(), Box<dyn Error>> {
         let window_attributes = WindowAttributes::default()
             .with_title("rtx live")
@@ -245,6 +271,8 @@ impl LiveApp {
         Ok(())
     }
 
+    /// Update the camera and draw one frame, adding to the accumulated image if the view is
+    /// unchanged.
     fn render(&mut self) {
         self.update_camera();
         let cam_dir = self.cam_dir();
@@ -455,10 +483,12 @@ impl ApplicationHandler for LiveApp {
     }
 }
 
+/// A dimension scaled down, never below one pixel.
 fn scaled(size: u32, scale: f32) -> u32 {
     ((size as f32 * scale).round() as u32).max(1)
 }
 
+/// The rotation that points a camera from its position at its target.
 fn orientation(camera: crate::config::Camera) -> Quat {
     let forward = Vec3::from(camera.direction()).normalize_or(Vec3::NEG_Z);
     let right = forward
@@ -470,6 +500,8 @@ fn orientation(camera: crate::config::Camera) -> Quat {
     Quat::from_mat3(&Mat3::from_cols(right, back.cross(right), back)).normalize()
 }
 
+/// Fly around a scene in a window, starting from an image config's camera, until the
+/// window is closed.
 pub fn run_live(scene_path: &Path, config_path: &Path) -> Result<(), Box<dyn Error>> {
     let config = ImageConfig::load(config_path)?;
     log::debug!("Running live with scene: {}", scene_path.display());

@@ -11,13 +11,19 @@ use rtx_tex::TextureTable;
 use crate::HitRecord;
 use crate::Material;
 
+/// A reflective surface, from a perfect mirror to a rough gloss.
 #[derive(Clone, Copy, Default)]
 #[repr(C)]
 pub struct Metal {
+    /// Reflected color, as an array because `Vec3` differs in size between the host and
+    /// the shader.
     albedo: [F; 3],
+
+    /// Radius of the random offset added to the reflection. Zero is a mirror.
     fuzz: F,
 }
 
+// SAFETY: `repr(C)` over four floats, with no padding and every bit pattern valid.
 unsafe impl Zeroable for Metal {}
 unsafe impl Pod for Metal {}
 

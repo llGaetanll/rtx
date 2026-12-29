@@ -12,6 +12,7 @@ use rtx_tex::TextureTable;
 use crate::HitRecord;
 use crate::Material;
 
+/// A matte surface, scattering in proportion to the cosine from its normal.
 #[derive(Clone, Copy, Default, Pod, Zeroable)]
 #[repr(C)]
 pub struct Lambertian {

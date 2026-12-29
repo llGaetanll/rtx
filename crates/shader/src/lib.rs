@@ -25,6 +25,7 @@ use spirv_std::glam::vec4;
 use spirv_std::image::Image2d;
 use spirv_std::spirv;
 
+/// The camera described by the push constants.
 fn cam_params_from_constants(constants: &ShaderConstants) -> CameraParams {
     let lookfrom = Vec3::new(
         constants.cam_pos[0],
@@ -60,16 +61,22 @@ fn cam_params_from_constants(constants: &ShaderConstants) -> CameraParams {
     }
 }
 
+/// The PCG hash of a value.
 fn pcg(state: u32) -> u32 {
     let state = state.wrapping_mul(747796405).wrapping_add(2891336453);
     let word = ((state >> ((state >> 28) + 4)) ^ state).wrapping_mul(277803737);
     (word >> 22) ^ word
 }
 
+/// The random state for one pixel of one pass, never zero.
+///
+/// `x` and `y` are coordinates in the whole image. Tile coordinates would repeat the
+/// same noise in every tile.
 fn gen_state(x: u32, y: u32, seed: u32) -> u32 {
     pcg(x ^ pcg(y ^ pcg(seed))).max(1)
 }
 
+/// A single triangle covering the whole target.
 #[spirv(vertex)]
 pub fn main_vs(#[spirv(vertex_index)] vert_id: i32, #[spirv(position)] out_pos: &mut Vec4) {
     let uv = vec2(((vert_id << 1) & 2) as f32, (vert_id & 2) as f32);
@@ -77,6 +84,7 @@ pub fn main_vs(#[spirv(vertex_index)] vert_id: i32, #[spirv(position)] out_pos: 
     *out_pos = vec4(pos.x, pos.y, 0.0, 1.0);
 }
 
+/// Traces one pixel of the scene.
 #[spirv(fragment)]
 #[allow(clippy::too_many_arguments)]
 pub fn trace_fs(
@@ -118,6 +126,8 @@ pub fn trace_fs(
     *output = vec4(color.x, color.y, color.z, 1.0);
 }
 
+/// Shrinks one tile into its rectangle of the preview image, leaving the rest of
+/// the preview untouched.
 #[spirv(fragment)]
 pub fn tile_blit_fs(
     #[spirv(frag_coord)] frag_coord: Vec4,
@@ -144,6 +154,7 @@ pub fn tile_blit_fs(
     *output = vec4(color.x, color.y, color.z, 1.0);
 }
 
+/// Draws an accumulated image into a window, scaled to fit with black margins.
 #[spirv(fragment)]
 pub fn blit_fs(
     #[spirv(frag_coord)] frag_coord: Vec4,

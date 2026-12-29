@@ -4,6 +4,7 @@ use serde::Serialize;
 
 use crate::spline::CatmullRomSpline;
 
+/// The position and target of a camera over a number of frames, following splines.
 #[derive(Serialize, Deserialize, Clone)]
 pub struct CameraPath {
     position: CatmullRomSpline,
@@ -11,16 +12,22 @@ pub struct CameraPath {
     frame_count: u32,
 }
 
+/// A camera's placement in one frame.
 pub struct CameraFrame {
     pub position: Vec3,
+
+    /// Point the camera looks at.
     pub look_at: Vec3,
 }
 
 impl CameraFrame {
+    /// The unit vector from the camera to its target.
     pub fn direction(&self) -> Vec3 {
         (self.look_at - self.position).normalize()
     }
 
+    /// The camera's up vector, perpendicular to its direction. `world_up` must not be
+    /// parallel to that direction.
     pub fn up(&self, world_up: Vec3) -> Vec3 {
         let forward = self.direction();
         let right = forward.cross(world_up).normalize();
@@ -29,6 +36,7 @@ impl CameraFrame {
 }
 
 impl CameraPath {
+    /// A path through the given control points, of which each list needs at least four.
     pub fn new(position_points: Vec<Vec3>, look_at_points: Vec<Vec3>, frame_count: u32) -> Self {
         Self {
             position: CatmullRomSpline::new(position_points),
@@ -41,6 +49,7 @@ impl CameraPath {
         self.frame_count
     }
 
+    /// The camera at a frame. Frames past the end give the last one.
     pub fn evaluate_frame(&self, frame: u32) -> CameraFrame {
         let t = if self.frame_count <= 1 {
             0.0
@@ -53,6 +62,7 @@ impl CameraPath {
         }
     }
 
+    /// A frame's time along the path, from 0 at the first to 1 at the last.
     pub fn frame_t(&self, frame: u32) -> f32 {
         if self.frame_count <= 1 {
             0.0

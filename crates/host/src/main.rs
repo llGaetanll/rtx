@@ -20,6 +20,7 @@ mod window_surface;
 use cli::Cli;
 use cli::Commands;
 
+/// Draw all benchmark results as an SVG in `bench/charts`.
 fn run_chart() -> Result<(), Box<dyn Error>> {
     let bench_results_dir = Path::new("bench/results");
     if !bench_results_dir.exists() {

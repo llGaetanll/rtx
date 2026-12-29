@@ -14,6 +14,8 @@ use crate::Lambertian;
 use crate::Material;
 use crate::Metal;
 
+/// The values of `MaterialInfo::kind`. Integers rather than an enum because every
+/// bit pattern of an uploaded type has to be valid.
 pub mod material_kind {
     pub const LAMBERTIAN: u32 = 0;
     pub const METAL: u32 = 1;
@@ -21,6 +23,7 @@ pub mod material_kind {
     pub const DIFFUSE_LIGHT: u32 = 3;
 }
 
+/// A reference to a material: which array of the `MaterialTable`, and where in it.
 #[derive(Clone, Copy, Default, Pod, Zeroable)]
 #[repr(C)]
 pub struct MaterialInfo {
@@ -58,6 +61,8 @@ impl MaterialInfo {
     }
 }
 
+/// Every material in a scene, grouped by kind. As a `Material`, it dispatches to the
+/// one the hit record refers to.
 #[derive(Default)]
 pub struct MaterialTable<'a> {
     pub lambertians: &'a [Lambertian],

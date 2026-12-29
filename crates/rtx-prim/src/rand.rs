@@ -3,6 +3,8 @@ use core::borrow::Borrow;
 use crate::F;
 use crate::Range;
 
+/// The state of the random number generator. Zero is a fixed point that only ever
+/// produces zero, so it must never be used as a seed.
 pub type RandState = u32;
 
 mod generators {
@@ -10,6 +12,7 @@ mod generators {
     use core::ops::Shl;
     use core::ops::Shr;
 
+    /// The pseudo-random function that advances the state.
     pub fn prf<T>(state: T) -> T
     where
         T: Shl<i32, Output = T> + Shr<i32, Output = T> + BitXorAssign + Copy,
@@ -17,6 +20,9 @@ mod generators {
         xorshift(state)
     }
 
+    /// One step of xorshift32.
+    ///
+    /// See <https://en.wikipedia.org/wiki/Xorshift#Example_implementation>.
     fn xorshift<T>(state: T) -> T
     where
         T: Shl<i32, Output = T> + Shr<i32, Output = T> + BitXorAssign + Copy,
@@ -31,16 +37,19 @@ mod generators {
     }
 }
 
+/// A fixed starting state, for reproducible sequences.
 pub fn init_state() -> RandState {
     42
 }
 
+/// A pseudo-random nonzero `u32`.
 pub fn rand_u32(state: &mut RandState) -> RandState {
     *state = generators::prf(*state);
 
     *state
 }
 
+/// A pseudo-random `usize` that spans only the range of a `u32`.
 #[cfg(target_pointer_width = "64")]
 pub fn rand_usize(state: &mut RandState) -> usize {
     *state = generators::prf(*state);
@@ -48,6 +57,7 @@ pub fn rand_usize(state: &mut RandState) -> usize {
     *state as usize
 }
 
+/// A pseudo-random `usize` in the given range, which must not be empty.
 #[cfg(target_pointer_width = "64")]
 pub fn rand_usize_range<R>(state: &mut RandState, range: R) -> usize
 where
@@ -60,6 +70,7 @@ where
     start + u % (end - start)
 }
 
+/// A pseudo-random `F` in `[0, 1)`.
 pub fn rand_f(state: &mut RandState) -> F {
     let x = rand_u32(state);
 
@@ -68,6 +79,7 @@ pub fn rand_f(state: &mut RandState) -> F {
     (man as F) / (1u32 << F::MANTISSA_DIGITS) as F
 }
 
+/// A pseudo-random `F` in the given range.
 pub fn rand_f_range<R>(state: &mut RandState, range: R) -> F
 where
     R: Borrow<Range<F>>,

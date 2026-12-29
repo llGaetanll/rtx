@@ -1,6 +1,9 @@
 use core::ops::Index;
 use core::ops::IndexMut;
 
+/// A list with a fixed capacity of `N`, stored inline.
+///
+/// Indexing is checked against the capacity rather than the length.
 #[repr(C)]
 pub struct Array<T, const N: usize> {
     data: [T; N],
@@ -15,6 +18,7 @@ impl<T: Copy + Default, const N: usize> Array<T, N> {
         }
     }
 
+    /// Append a value. Returns false, dropping the value, when the array is full.
     pub fn push(&mut self, value: T) -> bool {
         if self.len >= N {
             return false;

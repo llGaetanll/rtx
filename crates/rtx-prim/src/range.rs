@@ -1,3 +1,4 @@
+/// A half-open range, `start <= x < end`, with a fixed layout.
 #[derive(Clone, Copy, Default)]
 #[repr(C)]
 pub struct Range<T> {

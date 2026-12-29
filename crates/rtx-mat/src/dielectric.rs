@@ -12,9 +12,11 @@ use spirv_std::num_traits::Float;
 use crate::HitRecord;
 use crate::Material;
 
+/// A clear material, such as glass, that reflects or refracts without tinting.
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
 pub struct Dielectric {
+    /// Index of refraction, relative to the surrounding medium.
     r: F,
 }
 
@@ -29,6 +31,7 @@ impl Dielectric {
         Self { r }
     }
 
+    /// Schlick's approximation of the reflectance at an angle with cosine `cos`.
     fn schlick(cos: F, r: F) -> F {
         let r0 = (1. - r) / (1. + r);
         let r0 = r0 * r0;

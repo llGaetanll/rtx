@@ -7,7 +7,10 @@ use rtx_tex::TextureTable;
 
 use crate::HitRecord;
 
+/// How a surface responds to light.
 pub trait Material {
+    /// Whether the incoming ray bounces. When it does, `scattered` is the outgoing ray
+    /// and `attenuation` the fraction of light each channel keeps.
     fn scatter(
         &self,
         _state: &mut RandState,
@@ -20,10 +23,13 @@ pub trait Material {
         false
     }
 
+    /// Whether the material scatters into essentially one direction. Such a surface is
+    /// skipped when sampling lights directly.
     fn is_specular(&self, _rec: &HitRecord) -> bool {
         false
     }
 
+    /// The light given off at the hit point. Black by default.
     fn emitted(
         &self,
         _state: &mut RandState,

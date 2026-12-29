@@ -7,13 +7,18 @@ use rtx_prim::Point3;
 use crate::Texture;
 use crate::TextureInfo;
 
+/// A texture that is the same color everywhere.
 #[derive(Clone, Copy, Default)]
 #[repr(C)]
 pub struct SolidTexture {
+    /// An array because `Vec3` differs in size between the host and the shader.
     color: [F; 3],
+
+    /// Fills the type out to its 16 byte GPU alignment.
     _pad: F,
 }
 
+// SAFETY: `repr(C)` over four floats, with no padding and every bit pattern valid.
 unsafe impl Zeroable for SolidTexture {}
 unsafe impl Pod for SolidTexture {}
 

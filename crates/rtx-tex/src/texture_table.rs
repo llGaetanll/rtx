@@ -7,10 +7,13 @@ use rtx_prim::Point3;
 use crate::SolidTexture;
 use crate::Texture;
 
+/// The values of `TextureInfo::kind`. Integers rather than an enum because every bit
+/// pattern of an uploaded type has to be valid.
 pub mod texture_kind {
     pub const SOLID: u32 = 0;
 }
 
+/// A reference to a texture: its kind, and its index among textures of that kind.
 #[derive(Clone, Copy, Default, Pod, Zeroable)]
 #[repr(C)]
 pub struct TextureInfo {
@@ -27,6 +30,7 @@ impl TextureInfo {
     }
 }
 
+/// Every texture in a scene, grouped by kind.
 #[derive(Default)]
 pub struct TextureTable<'a> {
     pub solids: &'a [SolidTexture],

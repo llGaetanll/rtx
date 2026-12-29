@@ -2,6 +2,8 @@ use crate::F;
 use crate::Point3;
 use crate::Vec3;
 
+/// A ray `orig + t * dir`. The direction is not necessarily normalized, so `t` is
+/// measured in lengths of `dir`.
 #[derive(Default, Clone, Copy)]
 #[repr(C)]
 pub struct Ray {
@@ -27,6 +29,7 @@ impl Ray {
         self.time
     }
 
+    /// The point `t` direction lengths along the ray.
     pub fn at(&self, t: F) -> Point3 {
         self.orig + t * self.dir
     }

@@ -21,17 +21,20 @@ pub use types::BenchmarkMetadata;
 pub use types::FrameRecord;
 pub use types::GpuInfo;
 
+/// How long one frame took to render.
 #[derive(Clone)]
 pub struct FrameData {
     pub frame: u32,
     pub time_us: u64,
 }
 
+/// The contents of one results file.
 pub struct BenchmarkRun {
     pub metadata: BenchmarkMetadata,
     pub frames: Vec<FrameData>,
 }
 
+/// A benchmark run together with the commit it was built from.
 #[derive(Clone)]
 pub struct ShaRun {
     pub sha: String,
@@ -40,11 +43,13 @@ pub struct ShaRun {
     pub metadata: BenchmarkMetadata,
 }
 
+/// Every run of one benchmark, at most one per commit.
 pub struct BenchmarkData {
     pub name: String,
     pub runs: Vec<ShaRun>,
 }
 
+/// Read a results file, whose first line is metadata and each one after it a frame.
 pub fn load_benchmark_run(path: &Path) -> Result<BenchmarkRun> {
     let file =
         fs::File::open(path).with_context(|| format!("Failed to open {}", path.display()))?;
@@ -68,11 +73,13 @@ pub fn load_benchmark_run(path: &Path) -> Result<BenchmarkRun> {
     Ok(BenchmarkRun { metadata, frames })
 }
 
+/// The parts of a results file's name.
 struct BenchmarkFilename {
     timestamp: String,
     name: String,
 }
 
+/// Split a name such as `2026-01-15-23-45-09-two_spheres.jsonl` into its parts.
 fn parse_benchmark_filename(filename: &str) -> Option<BenchmarkFilename> {
     let stem = filename.strip_suffix(".jsonl")?;
     if stem.len() < 21 {
@@ -86,6 +93,10 @@ fn parse_benchmark_filename(filename: &str) -> Option<BenchmarkFilename> {
     })
 }
 
+/// Read every result under a directory holding one subdirectory per commit.
+///
+/// Benchmarks are sorted by name and their runs from oldest to newest, keeping only the
+/// latest run of each commit. Files that cannot be read are skipped.
 pub fn load_all_benchmarks(bench_results_dir: &Path) -> Result<Vec<BenchmarkData>> {
     struct LoadedRun {
         timestamp: String,

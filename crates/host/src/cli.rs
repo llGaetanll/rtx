@@ -13,6 +13,7 @@ pub struct Cli {
     pub command: Commands,
 }
 
+/// The scene and config a command works on.
 #[derive(Args)]
 pub struct Files {
     /// Path to a scene TOML file
@@ -36,8 +37,8 @@ pub enum Commands {
         #[command(flatten)]
         files: Files,
 
-        /// Watch the image accumulate in a window. Closing it early saves what
-        /// has been rendered so far.
+        /// Watch the image accumulate in a window. Closing it early discards
+        /// the image.
         #[arg(short, long)]
         preview: bool,
     },

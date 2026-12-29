@@ -18,16 +18,28 @@ use rtx_tex::TextureTable;
 #[cfg(target_arch = "spirv")]
 use spirv_std::num_traits::Float;
 
+/// Number of bounces before russian roulette may end a path.
 const RR_MIN_BOUNCE: u32 = 3;
 
+/// Upper bound on a path's chance of surviving russian roulette.
 const RR_MAX_SURVIVAL: F = 0.95;
 
+/// Offset that keeps a ray from hitting the surface it leaves, relative to the size of
+/// the coordinates involved.
 const RAY_EPSILON_REL: F = 512.0 * F::EPSILON;
 
+/// Smallest offset to use, for rays starting near the origin.
 const RAY_EPSILON_MIN: F = 1e-4;
 
+/// Fraction of the distance to a light that a shadow ray covers, stopping short of
+/// the light itself.
 const SHADOW_REACH: F = 1.0 - 1e-4;
 
+/// The smallest `t` at which a ray from `orig` can hit something, large enough to skip
+/// the surface it starts on.
+///
+/// `dir_len` is the length of the ray's direction. `came_from` is the length of the
+/// ray that found `orig`, which adds to its rounding error.
 pub fn ray_epsilon_at(orig: Point3, dir_len: F, came_from: F) -> F {
     let scale = orig.abs().max_element().max(came_from);
     let offset = (RAY_EPSILON_REL * scale).max(RAY_EPSILON_MIN);
@@ -35,63 +47,87 @@ pub fn ray_epsilon_at(orig: Point3, dir_len: F, came_from: F) -> F {
     offset / dir_len
 }
 
+/// The smallest `t` at which `ray` can hit something, for a ray whose origin was given
+/// rather than found by tracing.
 pub fn ray_epsilon(ray: &Ray) -> F {
     ray_epsilon_at(ray.orig(), ray.dir().length(), 0.)
 }
 
+/// The weight of a sample drawn with density `pdf` when another strategy would have
+/// drawn it with density `other`. The weights of the two strategies sum to one.
 fn power_heuristic(pdf: F, other: F) -> F {
     let (a, b) = (pdf * pdf, other * other);
 
     if a + b <= 0. { 0. } else { a / (a + b) }
 }
 
+/// The settings a `Camera` is built from.
 #[repr(C)]
 pub struct CameraParams {
+    /// Position of the camera.
     pub lookfrom: Point3,
 
+    /// Point the camera looks at.
     pub lookat: Point3,
 
+    /// The direction that appears as up. Must not be parallel to the view.
     pub vup: Vec3,
 
+    /// Vertical field of view in degrees.
     pub fov_v: F,
 
+    /// Aperture angle in degrees. Zero disables depth of field.
     pub defocus_angle: F,
 
+    /// Distance to the plane of perfect focus.
     pub focus_dist: F,
 
+    /// Rays per pixel.
     pub px_samples: u32,
 
+    /// Maximum ray bounce depth.
     pub max_ray_bounce: u32,
 
+    /// Width of the image in pixels.
     pub img_width: usize,
 
+    /// Height of the image in pixels.
     pub img_height: usize,
 
+    /// Color seen by a ray that escapes the scene.
     pub background: Color,
 }
 
+/// A camera ready to trace the pixels of an image.
 #[repr(C)]
 pub struct Camera {
     pos: Point3,
-
     img_width: usize,
-
     img_height: usize,
 
+    /// Step from one pixel to the next across the image.
     px_du: Vec3,
+
+    /// Step from one pixel to the next down the image.
     px_dv: Vec3,
 
+    /// Rays per pixel.
     pub px_samples: u32,
+
+    /// Reciprocal of `px_samples`.
     px_sample_scale: F,
 
     pub max_ray_bounce: u32,
 
+    /// Center of the top left pixel, in world space.
     px00_loc: Point3,
 
     defocus_angle: F,
 
+    /// Horizontal radius of the lens.
     defocus_disk_u: Vec3,
 
+    /// Vertical radius of the lens.
     defocus_disk_v: Vec3,
 
     background: Color,
@@ -158,6 +194,8 @@ impl Camera {
         }
     }
 
+    /// The linear color of the pixel in row `i` and column `j`, averaged over all its
+    /// samples.
     #[allow(clippy::too_many_arguments)]
     pub fn render(
         &self,
@@ -179,6 +217,11 @@ impl Camera {
         self.px_sample_scale * color
     }
 
+    /// The light arriving along a ray, estimated by following one random path that starts
+    /// at bounce `depth`.
+    ///
+    /// Lights are found both by aiming at them from matte surfaces and by bouncing into
+    /// them, with the two weighted so that neither is counted twice.
     #[allow(clippy::too_many_arguments)]
     pub fn ray_color(
         &self,
@@ -282,6 +325,10 @@ impl Camera {
         accumulated
     }
 
+    /// The light reaching a matte surface directly from one randomly sampled light.
+    ///
+    /// `albedo` is the surface's color and `came_from` the length of the ray that hit it.
+    /// Only valid for Lambertian surfaces, whose reflectance it assumes.
     #[allow(clippy::too_many_arguments)]
     fn direct_light(
         state: &mut RandState,
@@ -336,6 +383,7 @@ impl Camera {
         albedo * emitted * (cos_surf / PI * weight / sample.pdf)
     }
 
+    /// A linear color with gamma 2 applied.
     pub fn modify_color(color: Color) -> Color {
         let (x, y, z) = (color.x, color.y, color.z);
 
@@ -346,6 +394,7 @@ impl Camera {
         )
     }
 
+    /// One channel with gamma 2 applied. Negative values become zero.
     fn linear_to_gamma(linear_channel: F) -> F {
         if linear_channel > 0. {
             linear_channel.sqrt()
@@ -354,6 +403,8 @@ impl Camera {
         }
     }
 
+    /// A ray from a random point on the lens through a random point of the pixel in row
+    /// `i` and column `j`.
     pub fn get_ray(&self, state: &mut RandState, i: usize, j: usize) -> Ray {
         let offset = Self::sample_square(state);
 
@@ -372,12 +423,14 @@ impl Camera {
         Ray::new(ray_origin, ray_direction, ray_time)
     }
 
+    /// A random point on the lens.
     fn defocus_disk_sample(&self, state: &mut RandState) -> Point3 {
         let p = Vec3::rand_unit_disk(state);
 
         self.pos + (p.x * self.defocus_disk_u) + (p.y * self.defocus_disk_v)
     }
 
+    /// A random point in the unit square centered on the origin.
     fn sample_square(state: &mut RandState) -> Point3 {
         let x: F = rand::rand_f(state);
         let y: F = rand::rand_f(state);

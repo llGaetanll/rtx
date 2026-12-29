@@ -8,6 +8,7 @@ use spirv_builder::SpirvBuilder;
 
 const TARGET: &str = "spirv-unknown-vulkan1.2";
 
+/// Compile the shader crate to SPIR-V, exporting its path as `shader.spv`.
 fn build_shader(path_to_crate: &str) -> Result<(), Box<dyn Error>> {
     let builder = SpirvBuilder::new(path_to_crate, TARGET).print_metadata(MetadataPrintout::Full);
 
@@ -15,6 +16,10 @@ fn build_shader(path_to_crate: &str) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// Whether to reuse the last compiled shader instead of building it.
+///
+/// True when `RTX_SKIP_SHADER_BUILD` is set, and under rust-analyzer, where the nested
+/// cargo build deadlocks on the package cache lock.
 fn skip_shader_build() -> bool {
     if env::var_os("RTX_SKIP_SHADER_BUILD").is_some() {
         return true;
@@ -23,6 +28,7 @@ fn skip_shader_build() -> bool {
     env::var("RUSTC_WRAPPER").is_ok_and(|wrapper| wrapper.contains("rust-analyzer"))
 }
 
+/// The shader left by an earlier build, if there is one.
 fn previously_built_shader() -> Option<PathBuf> {
     let manifest = PathBuf::from(env::var("CARGO_MANIFEST_DIR").ok()?);
     let path = manifest
@@ -33,6 +39,7 @@ fn previously_built_shader() -> Option<PathBuf> {
     path.exists().then_some(path)
 }
 
+/// Export the current commit as `GIT_SHA`, rebuilding when it changes.
 fn set_git_sha() {
     println!("cargo::rerun-if-changed=../../.git/HEAD");
 

@@ -11,6 +11,7 @@ use svg::node::element::Text;
 
 use crate::BenchmarkData;
 
+/// Hue of each benchmark's chart in degrees, repeating after the last.
 const BASE_HUES: &[f64] = &[210.0, 120.0, 30.0, 280.0, 0.0, 180.0, 330.0, 60.0];
 
 const CHART_WIDTH: f64 = 500.0;
@@ -23,10 +24,16 @@ const CHART_SPACING: f64 = 40.0;
 const LEGEND_WIDTH: f64 = 70.0;
 const LEGEND_LINE_HEIGHT: f64 = 20.0;
 
+/// Lightness of the newest run's line, in percent.
 const LIGHTNESS_MIN: f64 = 35.0;
+
+/// Lightness of the oldest run's line, in percent.
 const LIGHTNESS_MAX: f64 = 70.0;
+
+/// Saturation of every line, in percent.
 const SATURATION: f64 = 60.0;
 
+/// A color as `#rrggbb`, from a hue in degrees and a saturation and lightness in percent.
 fn hsl_to_hex(h: f64, s: f64, l: f64) -> String {
     let s = s / 100.0;
     let l = l / 100.0;
@@ -56,6 +63,8 @@ fn hsl_to_hex(h: f64, s: f64, l: f64) -> String {
     format!("#{r:02x}{g:02x}{b:02x}")
 }
 
+/// Shades of one hue for `count` runs, from the oldest and lightest to the newest and
+/// darkest.
 fn generate_shade_colors(base_hue: f64, count: usize) -> Vec<String> {
     if count == 0 {
         return vec![];
@@ -73,6 +82,11 @@ fn generate_shade_colors(base_hue: f64, count: usize) -> Vec<String> {
         .collect()
 }
 
+/// The chart of one benchmark, with a line per run. Its top left corner is at the given
+/// offset, and its vertical axis reaches `global_max_time` microseconds.
+///
+/// Element ids and data attributes are read by `chart.js`, which draws the ticks and
+/// handles interaction.
 fn generate_benchmark_chart(
     benchmark: &BenchmarkData,
     base_hue: f64,
@@ -354,6 +368,8 @@ const CHART_CSS: &str = include_str!("../static/chart.css");
 
 const CHART_JS: &str = include_str!("../static/chart.js");
 
+/// An interactive SVG document with one chart per benchmark, side by side on a shared
+/// vertical scale.
 pub fn generate_svg(benchmarks: &[BenchmarkData]) -> String {
     let chart_total_width = CHART_WIDTH + LEGEND_WIDTH;
     let total_width = benchmarks.len() as f64 * (chart_total_width + CHART_SPACING);

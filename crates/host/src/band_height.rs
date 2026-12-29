@@ -1,9 +1,16 @@
 use std::time::Duration;
 
+/// How long drawing one band should take.
 const TARGET: Duration = Duration::from_millis(50);
+
+/// Height of the first band, before anything has been timed.
 const INITIAL_ROWS: u32 = 16;
+
+/// How many times taller a band may be than the one before it.
 const MAX_GROWTH: u32 = 2;
 
+/// How many rows of an image to draw at once, adjusted so that each draw call stays
+/// well under the GPU watchdog's limit.
 pub struct BandHeight {
     rows: u32,
 }
@@ -17,6 +24,8 @@ impl BandHeight {
         self.rows
     }
 
+    /// Update the height given that drawing `drawn` rows took `elapsed`. It shrinks at once
+    /// but grows gradually.
     pub fn adapt(&mut self, drawn: u32, elapsed: Duration) {
         let rows_per_second = drawn as f64 / elapsed.as_secs_f64().max(1e-6);
         let ideal = (rows_per_second * TARGET.as_secs_f64()) as u32;

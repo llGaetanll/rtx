@@ -4,6 +4,8 @@ use rtx_prim::Point3;
 
 use crate::TextureInfo;
 
+/// A color that can vary over a surface.
 pub trait Texture {
+    /// The color at surface coordinates `u` and `v`, or at `point` in world space.
     fn value(&self, info: TextureInfo, u: F, v: F, point: Point3) -> Color;
 }

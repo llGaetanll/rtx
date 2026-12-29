@@ -10,6 +10,8 @@ use rtx_tex::TextureTable;
 
 use crate::Material;
 
+/// A surface that emits its texture's color from its front face and scatters
+/// nothing.
 #[derive(Clone, Copy, Default, Pod, Zeroable)]
 #[repr(C)]
 pub struct DiffuseLight {

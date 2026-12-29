@@ -7,6 +7,7 @@ use crate::Range;
 use crate::Ray;
 use crate::Vec3;
 
+/// An axis-aligned bounding box, held as one range per axis.
 #[derive(Clone, Default)]
 #[repr(C)]
 pub struct Aabb {
@@ -16,6 +17,7 @@ pub struct Aabb {
 }
 
 impl Aabb {
+    /// A zero-sized box at the origin. A union with it always includes the origin.
     pub fn empty() -> Self {
         Self {
             x: Range { start: 0., end: 0. },
@@ -24,6 +26,7 @@ impl Aabb {
         }
     }
 
+    /// The box covering the given range on each axis, padded so no side is flat.
     pub const fn from_slabs(x: Range<F>, y: Range<F>, z: Range<F>) -> Self {
         let mut aabb = Self { x, y, z };
 
@@ -32,6 +35,8 @@ impl Aabb {
         aabb
     }
 
+    /// The box with the two points as opposite corners, in either order. Padded so
+    /// no side is flat.
     pub const fn from_points(p1: Point3, p2: Point3) -> Self {
         let (x1, y1, z1) = (p1.x, p1.y, p1.z);
         let (x2, y2, z2) = (p2.x, p2.y, p2.z);
@@ -47,6 +52,7 @@ impl Aabb {
         )
     }
 
+    /// The smallest box containing both boxes.
     pub fn from_aabbs(b1: &Aabb, b2: &Aabb) -> Self {
         let Aabb {
             x: x1,
@@ -83,6 +89,8 @@ impl Aabb {
         &self.z
     }
 
+    /// Whether the ray crosses the box within `t_int`, which is narrowed to the part
+    /// of the ray inside the box.
     pub fn hit(&self, ray: &Ray, t_int: &mut Range<F>) -> bool {
         let orig = ray.orig();
         let dir = ray.dir();
@@ -119,16 +127,19 @@ impl Aabb {
         true
     }
 
+    /// The smallest box containing both boxes.
     pub fn union(&self, other: &Self) -> Aabb {
         Self::from_aabbs(self, other)
     }
 
+    /// Grow this box to contain the other.
     pub fn union_mut(&mut self, other: &Self) {
         let bbox = Self::from_aabbs(self, other);
 
         *self = bbox;
     }
 
+    /// The index of the longest side: 0 for x, 1 for y, 2 for z.
     pub fn longest_axis(&self) -> usize {
         let mut axis = 0;
         let mut max = 0.;
@@ -145,6 +156,7 @@ impl Aabb {
         axis
     }
 
+    /// Widen any side narrower than a small minimum.
     const fn pad_to_minimums(&mut self) {
         const DELTA: F = 0.0001;
 
@@ -208,6 +220,7 @@ impl Add<Vec3> for Aabb {
     }
 }
 
+/// Widen a range by `delta`, split evenly between its ends.
 const fn pad_range(range: &mut Range<F>, delta: F) {
     let pad = delta / 2.;
 

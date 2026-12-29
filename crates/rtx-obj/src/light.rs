@@ -9,40 +9,60 @@ use rtx_prim::rand;
 #[cfg(target_arch = "spirv")]
 use spirv_std::num_traits::Float;
 
+/// The values of `Light::kind`. Integers rather than an enum because every bit pattern
+/// of an uploaded type has to be valid.
 pub mod light_kind {
     pub const QUAD: u32 = 0;
 }
 
 pub use rtx_mat::NOT_A_LIGHT;
 
+/// Cosine at the light below which a sample is dropped as too grazing.
 const EPSILON_COS: F = 1e-6;
 
+/// An emitter that rays can be aimed at, as geometry in world space. It duplicates a
+/// surface that is also in the scene as an instance.
+///
+/// Vectors are arrays because `Vec3` differs in size between the host and the
+/// shader, and each is followed by a scalar to fill out its 16 byte alignment.
 #[derive(Clone, Copy, Default)]
 #[repr(C)]
 pub struct Light {
+    /// Corner the two edges lead away from.
     pub q: [F; 3],
 
+    /// Surface area.
     pub area: F,
 
+    /// First edge.
     pub u: [F; 3],
 
+    /// Which primitive this is, from `light_kind`.
     pub kind: u32,
 
+    /// Second edge.
     pub v: [F; 3],
 
+    /// The `kind` of the material. See `Light::material`.
     pub mat_kind: u32,
 
+    /// Unit normal of the side that emits.
     pub norm: [F; 3],
 
+    /// The `index` of the material. See `Light::material`.
     pub mat_index: u32,
 }
 
+// SAFETY: `repr(C)` over floats and integers, with no padding and every bit pattern
+// valid.
 unsafe impl Zeroable for Light {}
 unsafe impl Pod for Light {}
 
 const _: () = assert!(core::mem::size_of::<Light>() == 64);
 
 impl Light {
+    /// A parallelogram light with a corner at `q` and edges `u` and `v`, emitting along
+    /// `u` cross `v`.
     pub fn quad(q: Point3, u: Vec3, v: Vec3, material: MaterialInfo) -> Self {
         let cross = u.cross(v);
         let norm = cross.normalize();
@@ -59,6 +79,7 @@ impl Light {
         }
     }
 
+    /// The material of the light's surface.
     pub fn material(&self) -> MaterialInfo {
         MaterialInfo {
             kind: self.mat_kind,
@@ -71,24 +92,33 @@ impl Light {
     }
 }
 
+/// A point picked on a light, as seen from the point being lit.
 #[derive(Clone, Copy, Default)]
 pub struct LightSample {
+    /// Unit vector towards the light.
     pub dir: Vec3,
 
+    /// Distance to the sampled point.
     pub dist: F,
 
+    /// Probability density per unit solid angle, including the choice of light. Zero
+    /// when the sample carries no light, so check before dividing.
     pub pdf: F,
 
+    /// Which light was picked.
     pub index: usize,
 
+    /// Surface coordinates of the sampled point.
     pub u: F,
     pub v: F,
 }
 
+/// The lights of a scene.
 #[derive(Default)]
 pub struct Lights<'a> {
     pub lights: &'a [Light],
 
+    /// Number of real entries in `lights`.
     count: usize,
 }
 
@@ -100,6 +130,8 @@ impl<'a> Lights<'a> {
         }
     }
 
+    /// The first `count` entries of a buffer that may be longer. The count is kept
+    /// separately because rust-gpu cannot compile slicing by a range.
     pub fn bounded(lights: &'a [Light], count: usize) -> Self {
         let count = if count < lights.len() {
             count
@@ -118,6 +150,8 @@ impl<'a> Lights<'a> {
         self.count == 0
     }
 
+    /// Pick a light and a point on it, both uniformly, to light the point `from`. The
+    /// density is zero when there are no lights or `from` cannot see the emitting side.
     pub fn sample(&self, state: &mut RandState, from: Point3) -> LightSample {
         if self.is_empty() {
             return LightSample::default();
@@ -134,6 +168,8 @@ impl<'a> Lights<'a> {
         sample
     }
 
+    /// The density `sample` has for picking direction `dir`, which reaches light `index`
+    /// at distance `dist`. Zero when `index` is not a light.
     pub fn pdf(&self, index: usize, from: Point3, dir: Vec3, dist: F) -> F {
         if index >= self.count {
             return 0.;
@@ -147,6 +183,7 @@ fn vec(v: [F; 3]) -> Vec3 {
     Vec3::new(v[0], v[1], v[2])
 }
 
+/// A uniformly chosen point on a parallelogram light, as seen from `from`.
 fn quad_sample(light: &Light, state: &mut RandState, from: Point3) -> LightSample {
     let a = rand::rand_f(state);
     let b = rand::rand_f(state);
@@ -172,6 +209,8 @@ fn quad_sample(light: &Light, state: &mut RandState, from: Point3) -> LightSampl
     }
 }
 
+/// The density `quad_sample` has for picking `dir`, which reaches the light at
+/// distance `dist`. Zero from behind the light or at a grazing angle.
 fn quad_pdf(light: &Light, _from: Point3, dir: Vec3, dist: F) -> F {
     let cos_light = light.norm().dot(-dir);
 

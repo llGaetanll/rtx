@@ -23,15 +23,20 @@ use rtx_tex::SolidTexture;
 use rtx_tex::TextureInfo;
 use serde::Deserialize;
 
+/// The parts of a scene the shader reads as push constants.
 #[derive(Clone, Copy, Default)]
 pub struct SceneInfo {
+    /// Color seen by a ray that escapes the scene.
     pub background: [f32; 3],
 
+    /// Number of lights in the scene.
     pub light_count: u32,
 }
 
+/// A scene in the form it is uploaded to the GPU.
 #[derive(Default)]
 pub struct SceneData {
+    /// Color seen by a ray that escapes the scene.
     pub background: [f32; 3],
     pub instances: Vec<Instance>,
     pub lambertians: Vec<Lambertian>,
@@ -40,12 +45,15 @@ pub struct SceneData {
     pub diffuse_lights: Vec<DiffuseLight>,
     pub solids: Vec<SolidTexture>,
 
+    /// The emitting surfaces, each of which is also in `instances`.
     pub lights: Vec<Light>,
 
+    /// The hierarchy over `instances`. Adding or reordering instances invalidates it.
     pub bvh: Vec<BvhNode>,
 }
 
 impl SceneData {
+    /// The parts of the scene that are passed as push constants.
     pub fn info(&self) -> SceneInfo {
         SceneInfo {
             background: self.background,
@@ -53,11 +61,13 @@ impl SceneData {
         }
     }
 
+    /// Add a solid color texture and return its index.
     fn solid(&mut self, color: Color) -> u32 {
         self.solids.push(SolidTexture::from_color(color));
         (self.solids.len() - 1) as u32
     }
 
+    /// Add a matte material of a solid color.
     fn lambertian(&mut self, color: Color) -> MaterialInfo {
         let tex = self.solid(color);
         self.lambertians
@@ -66,18 +76,21 @@ impl SceneData {
         MaterialInfo::lambertian((self.lambertians.len() - 1) as u32)
     }
 
+    /// Add a metal material.
     fn metal(&mut self, albedo: Color, fuzz: f32) -> MaterialInfo {
         self.metals.push(Metal::new(albedo, fuzz));
 
         MaterialInfo::metal((self.metals.len() - 1) as u32)
     }
 
+    /// Add a dielectric material with index of refraction `ior`.
     fn dielectric(&mut self, ior: f32) -> MaterialInfo {
         self.dielectrics.push(Dielectric::new(ior));
 
         MaterialInfo::dielectric((self.dielectrics.len() - 1) as u32)
     }
 
+    /// Add a parallelogram, and a matching light if its material emits.
     fn quad(&mut self, q: Point3, u: Vec3, v: Vec3, material: MaterialInfo) {
         let mut instance = Instance::quad(q, u, v, material);
 
@@ -89,6 +102,7 @@ impl SceneData {
         self.instances.push(instance);
     }
 
+    /// Add an emitting material of a solid color.
     fn diffuse_light(&mut self, color: Color) -> MaterialInfo {
         let tex = self.solid(color);
         self.diffuse_lights
@@ -98,14 +112,19 @@ impl SceneData {
     }
 }
 
+/// A scene file as written.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SceneFile {
+    /// Color seen by a ray that escapes the scene.
     background: [f32; 3],
+
+    /// Materials by the name objects refer to them with.
     materials: BTreeMap<String, MaterialDef>,
     objects: Vec<ObjectDef>,
 }
 
+/// A material as written in a scene file.
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 enum MaterialDef {
@@ -115,6 +134,8 @@ enum MaterialDef {
     DiffuseLight { color: [f32; 3] },
 }
 
+/// An object as written in a scene file. The optional `name` is only used in error
+/// messages.
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 enum ObjectDef {
@@ -139,6 +160,8 @@ enum ObjectDef {
         material: String,
         min: [f32; 3],
         max: [f32; 3],
+
+        /// Degrees about the Y axis through the origin, applied before `translate`.
         #[serde(default)]
         rotate_y: f32,
         #[serde(default)]
@@ -147,6 +170,7 @@ enum ObjectDef {
 }
 
 impl ObjectDef {
+    /// The name of the object's material.
     fn material(&self) -> &str {
         match self {
             Self::Sphere { material, .. }
@@ -155,6 +179,7 @@ impl ObjectDef {
         }
     }
 
+    /// How to refer to the object in an error: by name, or by its position in the file.
     fn label(&self, index: usize) -> String {
         let (kind, name) = match self {
             Self::Sphere { name, .. } => ("sphere", name),
@@ -181,6 +206,7 @@ fn color(c: [f32; 3]) -> Color {
     Color::new(c[0], c[1], c[2])
 }
 
+/// Read the scene file at `path` and build the scene it describes.
 pub fn load(path: &Path) -> Result<SceneData, Box<dyn Error>> {
     let contents = fs::read_to_string(path)
         .map_err(|e| format!("Failed to read {}: {}", path.display(), e))?;
@@ -190,6 +216,7 @@ pub fn load(path: &Path) -> Result<SceneData, Box<dyn Error>> {
     build(&file).map_err(|e| format!("Scene {}: {}", path.display(), e).into())
 }
 
+/// A scene's name: its file name without the extension.
 pub fn name_of(path: &Path) -> String {
     path.file_stem()
         .unwrap_or_default()
@@ -215,6 +242,8 @@ pub fn toml_stems(dir: &str) -> Result<Vec<String>, Box<dyn Error>> {
     Ok(stems)
 }
 
+/// Build the scene a file describes. Fails on an unknown material, degenerate geometry,
+/// an emissive sphere or a scene with no objects.
 fn build(file: &SceneFile) -> Result<SceneData, Box<dyn Error>> {
     let mut scene = SceneData {
         background: file.background,

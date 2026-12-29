@@ -4,22 +4,38 @@ use rtx_prim::F;
 use rtx_prim::Point3;
 use rtx_prim::Vec3;
 
+/// One box of a bounding volume hierarchy over a scene's instances.
+///
+/// Nodes are stored in depth first order, so the hierarchy is walked without a
+/// stack: a ray that enters a box moves on to the next node, and one that misses
+/// jumps to `exit`.
+///
+/// Corners are arrays because `Vec3` differs in size between the host and the
+/// shader.
 #[derive(Clone, Copy, Default)]
 #[repr(C)]
 pub struct BvhNode {
+    /// Low corner of the box.
     pub min: [F; 3],
 
+    /// One past the last node of this node's subtree.
     pub exit: u32,
 
+    /// High corner of the box.
     pub max: [F; 3],
 
+    /// The first instance a leaf holds. Unused on an interior node.
     pub first: u32,
 
+    /// How many instances a leaf holds. Zero on an interior node.
     pub count: u32,
 
+    /// Fills the type out to its 16 byte GPU alignment.
     pub _pad: [u32; 3],
 }
 
+// SAFETY: `repr(C)` over floats and integers, with the padding written out as a
+// field and every bit pattern valid.
 unsafe impl Zeroable for BvhNode {}
 unsafe impl Pod for BvhNode {}
 
@@ -31,6 +47,10 @@ impl BvhNode {
     }
 }
 
+/// Whether a ray crosses the node's box between `t_min` and `t_max`.
+///
+/// `inv_dir` is the reciprocal of the ray's direction, from the function of that
+/// name. An axis the ray runs parallel to is handled by the resulting infinities.
 pub fn node_hit(node: &BvhNode, orig: Point3, inv_dir: Vec3, t_min: F, t_max: F) -> bool {
     let min = Vec3::new(node.min[0], node.min[1], node.min[2]);
     let max = Vec3::new(node.max[0], node.max[1], node.max[2]);
@@ -44,6 +64,7 @@ pub fn node_hit(node: &BvhNode, orig: Point3, inv_dir: Vec3, t_min: F, t_max: F)
     near <= far
 }
 
+/// The reciprocal of a ray direction, for `node_hit`.
 pub fn inv_dir(dir: Vec3) -> Vec3 {
     Vec3::ONE / dir
 }
@@ -59,12 +80,18 @@ mod build {
     use super::BvhNode;
     use crate::Instance;
 
+    /// Estimated cost of testing a ray against one instance.
     const COST_INSTANCE: F = 4.;
 
+    /// Estimated cost of visiting one node, on the same scale. Tuned by benchmark.
     const COST_NODE: F = 4.;
 
+    /// Number of buckets the instances are sorted into along each axis when looking for
+    /// a split.
     const BINS: usize = 12;
 
+    /// Build a hierarchy over `instances`, reordering them so that each leaf covers a
+    /// contiguous run. Any index into `instances` from before the call is invalid.
     pub fn build(instances: &mut Vec<Instance>) -> Vec<BvhNode> {
         if instances.is_empty() {
             return Vec::new();
@@ -81,6 +108,8 @@ mod build {
         nodes
     }
 
+    /// Append the subtree covering `order` to `nodes`. `first` is where its instances
+    /// will start once they are reordered.
     fn split(order: &mut [usize], boxes: &[Aabb], first: usize, nodes: &mut Vec<BvhNode>) {
         let bounds = bounds_of(order, boxes);
 
@@ -108,12 +137,20 @@ mod build {
         nodes[here].exit = nodes.len() as u32;
     }
 
+    /// A way to divide instances in two.
     struct Split {
+        /// Axis the instances are divided along.
         axis: usize,
+
+        /// First bucket of the upper half.
         bin: usize,
+
+        /// Expected cost of a ray reaching the divided node.
         cost: F,
     }
 
+    /// The cheapest split of `order` by the surface area heuristic, or `None` when the
+    /// centers of all the boxes coincide.
     fn best_split(order: &[usize], boxes: &[Aabb], bounds: &Aabb) -> Option<Split> {
         let mut best: Option<Split> = None;
 
@@ -173,6 +210,8 @@ mod build {
         best
     }
 
+    /// Move the instances below `bin` to the front of `order` and return how many there
+    /// are.
     fn partition(order: &mut [usize], boxes: &[Aabb], axis: usize, bin: usize) -> usize {
         let (lo, hi) = centroid_span(order, boxes, axis);
 
@@ -189,12 +228,14 @@ mod build {
         mid
     }
 
+    /// The bucket a center falls into, out of those spanning `lo` to `hi`.
     fn bin_of(centroid: F, lo: F, hi: F) -> usize {
         let t = (centroid - lo) / (hi - lo);
 
         ((t * BINS as F) as usize).min(BINS - 1)
     }
 
+    /// The lowest and highest box center along an axis.
     fn centroid_span(order: &[usize], boxes: &[Aabb], axis: usize) -> (F, F) {
         let mut lo = F::INFINITY;
         let mut hi = F::NEG_INFINITY;
@@ -208,6 +249,7 @@ mod build {
         (lo, hi)
     }
 
+    /// The union of two boxes, either of which may be missing.
     fn union_opt(acc: Option<Aabb>, next: Option<&Aabb>) -> Option<Aabb> {
         match (acc, next) {
             (Some(acc), Some(next)) => Some(acc.union(next)),
@@ -216,6 +258,7 @@ mod build {
         }
     }
 
+    /// The surface area of a box.
     fn area(bbox: &Aabb) -> F {
         let dx = bbox.x().end - bbox.x().start;
         let dy = bbox.y().end - bbox.y().start;
@@ -224,6 +267,7 @@ mod build {
         2. * (dx * dy + dy * dz + dz * dx)
     }
 
+    /// The smallest box containing every instance in `order`, which must not be empty.
     fn bounds_of(order: &[usize], boxes: &[Aabb]) -> Aabb {
         let mut bounds = boxes[order[0]].clone();
 
@@ -234,6 +278,7 @@ mod build {
         bounds
     }
 
+    /// The center of a box along an axis.
     fn centroid(bbox: &Aabb, axis: usize) -> F {
         (bbox[axis].start + bbox[axis].end) / 2.
     }

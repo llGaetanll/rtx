@@ -8,15 +8,21 @@ use crate::Range;
 use crate::Vec3;
 use crate::rand;
 
+/// Random sampling and other helpers for `Vec3`.
 pub trait Vec3Ext {
+    /// A vector with each component drawn from `range`.
     fn rand_range(state: &mut RandState, range: Range<F>) -> Self;
 
+    /// A unit vector, uniform over the sphere.
     fn rand_unit(state: &mut RandState) -> Self;
 
+    /// A unit vector, uniform over the hemisphere around `normal`.
     fn rand_hemisphere(state: &mut RandState, normal: Vec3) -> Self;
 
+    /// A point uniform over the unit disk in the XY plane.
     fn rand_unit_disk(state: &mut RandState) -> Self;
 
+    /// Whether every component is close enough to zero to be unusable as a direction.
     fn near_zero(&self) -> bool;
 }
 

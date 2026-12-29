@@ -8,10 +8,13 @@ use rtx_bench::CameraPath;
 use rtx_bench::CatmullRomSpline;
 use serde::Deserialize;
 
+/// The file listing the benchmarks to run when none is named.
 pub const BENCH_MANIFEST: &str = "bench.toml";
 
+/// Fewest keyframes that define a camera path. The first and last only shape its ends.
 const MIN_KEYFRAMES: usize = 4;
 
+/// Parse a TOML file, naming the file in any error.
 fn read<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, Box<dyn Error>> {
     let contents = fs::read_to_string(path)
         .map_err(|e| format!("Failed to read {}: {}", path.display(), e))?;
@@ -20,6 +23,7 @@ fn read<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, Box<dyn Error>
         .map_err(|e| format!("Failed to parse {}: {}", path.display(), e).into())
 }
 
+/// A config's name: its file name without the extension.
 pub fn name_of(path: &Path) -> String {
     path.file_stem()
         .unwrap_or_default()
@@ -27,6 +31,7 @@ pub fn name_of(path: &Path) -> String {
         .into_owned()
 }
 
+/// One benchmark: a scene and the video config that films it.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BenchEntry {
@@ -34,6 +39,7 @@ pub struct BenchEntry {
     pub config: PathBuf,
 }
 
+/// The contents of `bench.toml`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BenchManifest {
@@ -42,6 +48,7 @@ pub struct BenchManifest {
 }
 
 impl BenchManifest {
+    /// Read the manifest at `path`. Fails if it lists no benchmarks.
     pub fn load(path: &Path) -> Result<Self, Box<dyn Error>> {
         let manifest: Self = read(path)?;
         if manifest.benchmarks.is_empty() {
@@ -52,6 +59,7 @@ impl BenchManifest {
     }
 }
 
+/// What a config file describes, from the `type` at the top of it.
 #[derive(Deserialize, PartialEq, Eq, Debug)]
 #[serde(rename_all = "snake_case")]
 pub enum ConfigType {
@@ -59,6 +67,7 @@ pub enum ConfigType {
     Video,
 }
 
+/// A still image: a fixed camera and what to produce with it.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ImageConfig {
@@ -67,35 +76,61 @@ pub struct ImageConfig {
     pub camera: Camera,
     pub quality: Quality,
     pub output: Output,
+
+    /// Settings for `live` mode, which are optional in the file.
     #[serde(default)]
     pub live: Live,
 }
 
+/// A camera at one moment.
 #[derive(Deserialize, Clone, Copy)]
 #[serde(deny_unknown_fields)]
 pub struct Camera {
     pub position: [f32; 3],
     pub look_at: [f32; 3],
+
+    /// The direction that appears as up in the image.
     pub vup: [f32; 3],
+
+    /// Vertical field of view in degrees.
     pub fov: f32,
+
+    /// Aperture angle in degrees. Zero disables depth of field.
     pub defocus_angle: f32,
+
+    /// Distance to the plane of perfect focus.
     pub focus_dist: f32,
 }
 
+/// How much work goes into each pixel.
 #[derive(Deserialize, Clone, Copy)]
 #[serde(deny_unknown_fields)]
 pub struct Quality {
+    /// Rays per pixel.
     pub samples: u32,
+
+    /// Maximum ray bounce depth.
     pub bounces: u32,
 }
 
+/// How `live` mode draws a scene. Any field left out of the file keeps its default.
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct Live {
+    /// Rays per pixel in each frame.
     pub samples: u32,
+
+    /// Maximum ray bounce depth.
     pub bounces: u32,
+
+    /// Whether frames are summed while the camera is still.
     pub accumulate: bool,
+
+    /// Rays per pixel at which a still view stops being refined. Zero never stops.
     pub max_samples: u32,
+
+    /// Fraction of the window's resolution to trace at while the camera moves, above 0 and
+    /// at most 1.
     pub moving_scale: f32,
 }
 
@@ -120,6 +155,7 @@ impl Live {
     }
 }
 
+/// Size of the image to produce, in pixels.
 #[derive(Deserialize, Clone, Copy)]
 #[serde(deny_unknown_fields)]
 pub struct Output {
@@ -127,6 +163,7 @@ pub struct Output {
     pub height: u32,
 }
 
+/// A video: a moving camera and what to produce with it.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct VideoConfig {
@@ -137,6 +174,7 @@ pub struct VideoConfig {
     pub output: VideoOutput,
 }
 
+/// A camera whose settings can change over time.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct VideoCamera {
@@ -148,6 +186,7 @@ pub struct VideoCamera {
     pub focus_dist: Animated<f32>,
 }
 
+/// Size in pixels and length of the video to produce.
 #[derive(Deserialize, Clone, Copy)]
 #[serde(deny_unknown_fields)]
 pub struct VideoOutput {
@@ -156,14 +195,19 @@ pub struct VideoOutput {
     pub frames: u32,
 }
 
+/// A camera setting over the length of a video.
 #[derive(Deserialize)]
 #[serde(untagged)]
 pub enum Animated<T> {
+    /// One value throughout.
     Fixed(T),
+
+    /// Values to interpolate through, evenly spaced in time.
     Keyframes(Vec<T>),
 }
 
 impl Animated<[f32; 3]> {
+    /// The control points of the setting's spline.
     fn points(&self) -> Vec<Vec3> {
         match self {
             Self::Fixed(v) => vec![Vec3::from(*v); MIN_KEYFRAMES],
@@ -173,6 +217,7 @@ impl Animated<[f32; 3]> {
 }
 
 impl Animated<f32> {
+    /// The control points of the setting's spline, with the value in `x`.
     fn points(&self) -> Vec<Vec3> {
         match self {
             Self::Fixed(v) => vec![Vec3::new(*v, 0.0, 0.0); MIN_KEYFRAMES],
@@ -182,6 +227,7 @@ impl Animated<f32> {
 }
 
 impl<T> Animated<T> {
+    /// How many control points the setting's spline has.
     fn keyframes(&self) -> usize {
         match self {
             Self::Fixed(_) => MIN_KEYFRAMES,
@@ -190,6 +236,7 @@ impl<T> Animated<T> {
     }
 }
 
+/// Every camera setting of a video as a spline.
 pub struct CameraTracks {
     position: CatmullRomSpline,
     look_at: CatmullRomSpline,
@@ -200,6 +247,7 @@ pub struct CameraTracks {
 }
 
 impl CameraTracks {
+    /// The camera at time `t`, from 0 at the start of the video to 1 at the end.
     pub fn at(&self, t: f32) -> Camera {
         Camera {
             position: self.position.evaluate(t).into(),
@@ -213,6 +261,7 @@ impl CameraTracks {
 }
 
 impl VideoCamera {
+    /// The splines the camera follows. Every setting must have at least `MIN_KEYFRAMES`.
     pub fn tracks(&self) -> CameraTracks {
         CameraTracks {
             position: CatmullRomSpline::new(self.position.points()),
@@ -224,10 +273,13 @@ impl VideoCamera {
         }
     }
 
+    /// The camera's position and target over `frames` frames, as recorded in benchmark
+    /// results.
     pub fn path(&self, frames: u32) -> CameraPath {
         CameraPath::new(self.position.points(), self.look_at.points(), frames)
     }
 
+    /// The name of each setting and how many keyframes it has.
     fn tracks_with_names(&self) -> [(&'static str, usize); 6] {
         [
             ("position", self.position.keyframes()),
@@ -241,6 +293,7 @@ impl VideoCamera {
 }
 
 impl VideoConfig {
+    /// Read and validate the video config at `path`.
     pub fn load(path: &Path) -> Result<Self, Box<dyn Error>> {
         let config: Self = read(path)?;
         config.validate(&name_of(path))?;
@@ -268,6 +321,7 @@ impl VideoConfig {
         self.check_camera(name)
     }
 
+    /// Fail if any setting has too few keyframes to make a spline.
     fn check_camera(&self, name: &str) -> Result<(), Box<dyn Error>> {
         for (field, keyframes) in self.camera.tracks_with_names() {
             if keyframes < MIN_KEYFRAMES {
@@ -284,12 +338,14 @@ impl VideoConfig {
 }
 
 impl Camera {
+    /// The vector from the camera to its target, not normalized.
     pub fn direction(&self) -> [f32; 3] {
         let (p, t) = (self.position, self.look_at);
 
         [t[0] - p[0], t[1] - p[1], t[2] - p[2]]
     }
 
+    /// Push constants for viewing a scene through this camera, covering the whole image.
     pub fn constants(
         &self,
         width: u32,
@@ -321,6 +377,7 @@ impl Camera {
 }
 
 impl ImageConfig {
+    /// Read and validate the image config at `path`.
     pub fn load(path: &Path) -> Result<Self, Box<dyn Error>> {
         let config: Self = read(path)?;
         config.validate(&name_of(path))?;

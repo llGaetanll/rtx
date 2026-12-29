@@ -1,5 +1,6 @@
 use crate::FrameData;
 
+/// Percentiles of a run's frame times, in microseconds.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Percentiles {
     pub min: u64,
@@ -12,6 +13,7 @@ pub struct Percentiles {
 }
 
 impl Percentiles {
+    /// Summarize a run, or `None` if it has no frames.
     pub fn from_frames(frames: &[FrameData]) -> Option<Self> {
         if frames.is_empty() {
             return None;
@@ -32,6 +34,8 @@ impl Percentiles {
     }
 }
 
+/// The value at a percentile of a sorted, non-empty list. Always one of the values rather
+/// than an interpolation between two.
 fn nearest_rank(sorted: &[u64], percent: f64) -> u64 {
     let rank = (percent / 100.0 * sorted.len() as f64).ceil() as usize;
     let index = rank.saturating_sub(1).min(sorted.len() - 1);

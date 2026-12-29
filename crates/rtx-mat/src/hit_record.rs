@@ -5,25 +5,35 @@ use rtx_prim::Vec3;
 
 use crate::MaterialInfo;
 
+/// The value of `HitRecord::light_index` for a surface that is not a light.
 pub const NOT_A_LIGHT: u32 = u32::MAX;
 
+/// Where and how a ray hit a surface.
 #[derive(Clone)]
 #[repr(C)]
 pub struct HitRecord {
+    /// The point that was hit.
     pub p: Point3,
 
+    /// The unit surface normal there, facing against the ray.
     pub norm: Vec3,
 
+    /// The material of the surface.
     pub mat: MaterialInfo,
 
+    /// The ray parameter at the hit.
     pub t: F,
 
+    /// First surface coordinate of the hit.
     pub u: F,
 
+    /// Second surface coordinate of the hit.
     pub v: F,
 
+    /// Whether the ray arrived from the side the surface faces.
     pub front_face: bool,
 
+    /// Index into the light buffer, or `NOT_A_LIGHT`.
     pub light_index: u32,
 }
 
@@ -43,6 +53,8 @@ impl Default for HitRecord {
 }
 
 impl HitRecord {
+    /// Record the surface's outward normal, flipping it to face against the ray and
+    /// noting which side was hit.
     pub fn set_norm(&mut self, ray: &Ray, norm: Vec3) {
         self.front_face = ray.dir().dot(norm) < 0.;
         self.norm = if self.front_face { norm } else { -norm };
