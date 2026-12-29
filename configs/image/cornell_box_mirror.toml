@@ -19,5 +19,5 @@ samples = 2000
 bounces = 50
 
 [output]
-width = 594
-height = 841
+width = 2160
+height = 3840
