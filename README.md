@@ -106,9 +106,10 @@ width = 1920
 height = 1080
 ```
 
-Samples are split into passes of 8 so no single draw call runs long enough to
-trip the GPU watchdog, which means the requested sample count rounds up to the
-next multiple of the pass size. Progress is logged per pass with throughput and
+Samples are split into passes of 8, which means the requested sample count rounds
+up to the next multiple of the pass size. Each pass is drawn in horizontal bands
+whose height adapts to how fast the GPU gets through them, so no single draw call
+runs long enough to trip the GPU watchdog whatever the output size. Progress is logged per pass with throughput and
 an ETA.
 
 ### `bench` - Performance benchmarking

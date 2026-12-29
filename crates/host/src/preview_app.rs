@@ -399,13 +399,13 @@ impl PreviewApp {
 
     /// Draw one more pass of the tile being worked on, show it, and move on to
     /// the next tile once this one has had all of them.
-    fn render_pass(&mut self) {
+    fn render_pass(&mut self) -> Result<(), Box<dyn Error>> {
         let Some(ready) = self.ready.as_mut() else {
-            return;
+            return Ok(());
         };
 
         let Some(tile) = ready.current_tile() else {
-            return;
+            return Ok(());
         };
 
         // Starting a tile is deferred to its first pass, so the accumulator is
@@ -419,7 +419,7 @@ impl PreviewApp {
             &ready.scene,
             &ready.constants,
             self.plan.samples_per_pass,
-        );
+        )?;
 
         let image = (self.image.output.width, self.image.output.height);
         ready
@@ -437,7 +437,7 @@ impl PreviewApp {
         if done >= self.plan.passes {
             // The tile is finished, so it joins the picture and the accumulator
             // is free to be emptied for the next one
-            ready.accumulator.read_into(&ready.gpu, &mut ready.image);
+            ready.accumulator.read_into(&ready.gpu, &mut ready.image)?;
             ready.tile += 1;
             ready.progress.next_tile();
         }
@@ -447,6 +447,8 @@ impl PreviewApp {
             self.name,
             so_far * 100 / total.max(1)
         ));
+
+        Ok(())
     }
 
     /// Show what has accumulated so far.
@@ -579,7 +581,15 @@ impl ApplicationHandler for PreviewApp {
             return;
         }
 
-        self.render_pass();
+        if self.error.is_some() {
+            return;
+        }
+        if let Err(e) = self.render_pass() {
+            self.error = Some(e);
+            event_loop.exit();
+            return;
+        }
+
         event_loop.set_control_flow(ControlFlow::Poll);
 
         if let Some(ready) = self.ready.as_ref() {

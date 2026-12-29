@@ -1,9 +1,13 @@
 use std::error::Error;
+use std::ops::Range;
+use std::time::Instant;
 
 use wgpu::InstanceDescriptor;
 use wgpu::include_spirv;
 use wgpu::include_spirv_raw;
 use wgpu::{self};
+
+use crate::band_height::BandHeight;
 
 /// Accumulation target format. Rendering sums many passes, so the intermediate
 /// image has to hold unclamped linear values.
@@ -176,6 +180,27 @@ impl GpuContext {
         })
     }
 
+    pub fn wait(&self) -> Result<(), Box<dyn Error>> {
+        let idle = unsafe {
+            self.device
+                .as_hal::<wgpu::hal::api::Vulkan, _, _>(|device| {
+                    device.map(|device| device.raw_device().device_wait_idle())
+                })
+        };
+
+        if let Some(Err(e)) = idle {
+            return Err(format!(
+                "The GPU stopped before finishing its work ({e}). The driver may have reset it \
+                 for running too long; the kernel log has the details"
+            )
+            .into());
+        }
+
+        self.device.poll(wgpu::PollType::Wait)?;
+
+        Ok(())
+    }
+
     /// Upload a scene and build the bind group the shader reads it through.
     ///
     /// A ray reaches an instance only through a leaf of the hierarchy, so an
@@ -277,9 +302,7 @@ impl GpuContext {
     }
 
     /// Render a scene as several accumulation passes and return the averaged image
-    /// as linear RGBA floats. Splitting the work keeps any single draw call short
-    /// enough to avoid the GPU watchdog, which a few thousand samples in one draw
-    /// would otherwise trip.
+    /// as linear RGBA floats.
     ///
     /// The image is rendered a tile at a time, so its size is not limited by what
     /// the adapter will accept as a texture. `on_tile_pass` is called after every
@@ -301,11 +324,11 @@ impl GpuContext {
             accumulator.start_tile(tile);
 
             for _ in 0..req.passes {
-                accumulator.pass(self, req.scene, &req.constants, req.samples_per_pass);
+                accumulator.pass(self, req.scene, &req.constants, req.samples_per_pass)?;
                 on_tile_pass(&accumulator);
             }
 
-            accumulator.read_into(self, &mut image);
+            accumulator.read_into(self, &mut image)?;
             on_tile_done(&accumulator);
         }
 
@@ -375,15 +398,15 @@ impl GpuContext {
         height: u32,
         padded_bytes_per_row: u32,
         unpadded_bytes_per_row: u32,
-    ) -> Vec<f32> {
+    ) -> Result<Vec<f32>, Box<dyn Error>> {
         let slice = buffer.slice(..);
         let (tx, rx) = std::sync::mpsc::channel();
         slice.map_async(wgpu::MapMode::Read, move |result| {
             tx.send(result).unwrap();
         });
 
-        self.device.poll(wgpu::PollType::Wait).unwrap();
-        rx.recv().unwrap().unwrap();
+        self.wait()?;
+        rx.recv()??;
 
         let data = slice.get_mapped_range();
         let mut pixels = Vec::with_capacity((width * height * 4) as usize);
@@ -397,7 +420,7 @@ impl GpuContext {
         drop(data);
         buffer.unmap();
 
-        pixels
+        Ok(pixels)
     }
 }
 
@@ -512,10 +535,6 @@ impl Tiling {
 
 /// A float image that passes of a render are summed into.
 ///
-/// Passes are drawn one at a time so that no single draw call is long enough to
-/// trip the GPU watchdog, and so that a caller showing progress has something to
-/// look at between them.
-///
 /// The target is one tile of the image being rendered, which for an image small
 /// enough to be a texture is the whole of it. The texture is sized for the
 /// largest tile once and then reused: [`Accumulator::start_tile`] moves it to the
@@ -530,6 +549,7 @@ pub struct Accumulator {
     image_height: u32,
     tile: Tile,
     passes_done: u32,
+    band: BandHeight,
 }
 
 impl Accumulator {
@@ -591,6 +611,7 @@ impl Accumulator {
             image_height,
             tile,
             passes_done: 0,
+            band: BandHeight::new(),
         })
     }
 
@@ -703,17 +724,36 @@ impl Accumulator {
         scene: &SceneBuffers,
         constants: &shared::ShaderConstants,
         samples_per_pass: u32,
-    ) {
-        let mut encoder = gpu
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("accumulation_encoder"),
-            });
+    ) -> Result<(), Box<dyn Error>> {
+        let mut top = 0;
 
-        self.record_pass(&mut encoder, scene, constants, samples_per_pass);
+        while top < self.tile.height {
+            let rows = self.band.rows().min(self.tile.height - top);
+            let mut encoder = gpu
+                .device
+                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                    label: Some("accumulation_encoder"),
+                });
 
-        gpu.queue.submit(Some(encoder.finish()));
-        gpu.device.poll(wgpu::PollType::Wait).unwrap();
+            self.record_rows(
+                &mut encoder,
+                scene,
+                constants,
+                samples_per_pass,
+                top..top + rows,
+            );
+
+            let start = Instant::now();
+            gpu.queue.submit(Some(encoder.finish()));
+            gpu.wait()?;
+
+            self.band.adapt(rows, start.elapsed());
+            top += rows;
+        }
+
+        self.passes_done += 1;
+
+        Ok(())
     }
 
     /// Record one more pass into `encoder` without submitting or waiting on it,
@@ -725,6 +765,20 @@ impl Accumulator {
         scene: &SceneBuffers,
         constants: &shared::ShaderConstants,
         samples_per_pass: u32,
+    ) {
+        let rows = 0..self.tile.height;
+        self.record_rows(encoder, scene, constants, samples_per_pass, rows);
+
+        self.passes_done += 1;
+    }
+
+    fn record_rows(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        scene: &SceneBuffers,
+        constants: &shared::ShaderConstants,
+        samples_per_pass: u32,
+        rows: Range<u32>,
     ) {
         let push_constants = shared::ShaderConstants {
             // The whole image, not this tile. The camera is built from these, so
@@ -747,8 +801,7 @@ impl Accumulator {
                     view: &self.view,
                     resolve_target: None,
                     ops: wgpu::Operations {
-                        // Only the first pass starts from an empty image
-                        load: if self.passes_done == 0 {
+                        load: if self.passes_done == 0 && rows.start == 0 {
                             wgpu::LoadOp::Clear(wgpu::Color::BLACK)
                         } else {
                             wgpu::LoadOp::Load
@@ -766,7 +819,7 @@ impl Accumulator {
             // A tile clipped by the edge of the image is smaller than the
             // texture it is drawn into, and the rest of that texture is not part
             // of the picture. Tracing it would be work thrown away
-            rpass.set_scissor_rect(0, 0, self.tile.width, self.tile.height);
+            rpass.set_scissor_rect(0, rows.start, self.tile.width, rows.end - rows.start);
             rpass.set_push_constants(
                 wgpu::ShaderStages::VERTEX_FRAGMENT,
                 0,
@@ -774,13 +827,11 @@ impl Accumulator {
             );
             rpass.draw(0..3, 0..1);
         }
-
-        self.passes_done += 1;
     }
 
     /// Read this tile back as linear RGBA floats, averaged over the passes drawn
     /// so far. A render stopped early is still a picture, only a noisier one.
-    pub fn read(&self, gpu: &GpuContext) -> Vec<f32> {
+    pub fn read(&self, gpu: &GpuContext) -> Result<Vec<f32>, Box<dyn Error>> {
         let tile = self.tile;
         let bytes_per_pixel = ACCUM_FORMAT.block_copy_size(None).expect("Sized format");
         let unpadded_bytes_per_row = tile.width * bytes_per_pixel;
@@ -807,7 +858,7 @@ impl Accumulator {
             padded_bytes_per_row,
         );
         gpu.queue.submit(Some(encoder.finish()));
-        gpu.device.poll(wgpu::PollType::Wait).unwrap();
+        gpu.wait()?;
 
         let mut accum = gpu.read_floats(
             &output_buffer,
@@ -815,7 +866,7 @@ impl Accumulator {
             tile.height,
             padded_bytes_per_row,
             unpadded_bytes_per_row,
-        );
+        )?;
 
         let scale = if self.passes_done == 0 {
             0.0
@@ -826,17 +877,17 @@ impl Accumulator {
             *value *= scale;
         }
 
-        accum
+        Ok(accum)
     }
 
     /// Read this tile back and place it in `image`, a buffer holding the whole
     /// picture as RGBA floats. The tile's rows are not contiguous there, so each
     /// goes to its own offset.
-    pub fn read_into(&self, gpu: &GpuContext, image: &mut [f32]) {
+    pub fn read_into(&self, gpu: &GpuContext, image: &mut [f32]) -> Result<(), Box<dyn Error>> {
         const CHANNELS: usize = 4;
 
         let tile = self.tile;
-        let pixels = self.read(gpu);
+        let pixels = self.read(gpu)?;
 
         for row in 0..tile.height as usize {
             let src = row * tile.width as usize * CHANNELS;
@@ -846,6 +897,8 @@ impl Accumulator {
 
             image[dst..dst + len].copy_from_slice(&pixels[src..src + len]);
         }
+
+        Ok(())
     }
 }
 

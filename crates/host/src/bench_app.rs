@@ -172,7 +172,7 @@ impl Session {
         view: &wgpu::TextureView,
         width: u32,
         height: u32,
-    ) {
+    ) -> Result<(), Box<dyn Error>> {
         let frame_index = self.frame_records.len() as u32;
 
         // Evaluate the camera at the current frame
@@ -223,7 +223,7 @@ impl Session {
 
         // Without vsync the CPU would otherwise race ahead and the elapsed time
         // would measure queue submission rather than the render itself
-        self.gpu.device.poll(wgpu::PollType::Wait).ok();
+        self.gpu.wait()?;
 
         let frame_time_us = frame_start.elapsed().as_micros() as u64;
 
@@ -253,6 +253,8 @@ impl Session {
                 eta
             );
         }
+
+        Ok(())
     }
 
     /// Write benchmark results to a JSONL file.
@@ -418,7 +420,13 @@ impl BenchApp {
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
 
-        session.render_frame(frame_start, &view, current_size.width, current_size.height);
+        if let Err(e) =
+            session.render_frame(frame_start, &view, current_size.width, current_size.height)
+        {
+            log::error!("{e}");
+            self.close_requested = true;
+            return;
+        }
 
         frame.present();
     }
@@ -515,7 +523,7 @@ fn run_headless(
         let view = target.create_view(&wgpu::TextureViewDescriptor::default());
 
         while !session.current_done() {
-            session.render_frame(Instant::now(), &view, width, height);
+            session.render_frame(Instant::now(), &view, width, height)?;
         }
 
         if !session.finish_current([width, height])? {

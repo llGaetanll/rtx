@@ -4,6 +4,7 @@ use std::path::Path;
 
 use clap::Parser;
 
+mod band_height;
 mod bench_app;
 mod blit;
 mod cli;

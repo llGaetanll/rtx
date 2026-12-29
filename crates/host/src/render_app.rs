@@ -15,8 +15,6 @@ use crate::gpu::AccumulatedRender;
 use crate::gpu::GpuContext;
 use crate::scene_data;
 
-/// Samples per accumulation pass. Small enough that a single draw call stays well
-/// under the GPU watchdog timeout even at high resolutions.
 const SAMPLES_PER_PASS: u32 = 8;
 
 const OUTPUT_DIR: &str = "renders";
