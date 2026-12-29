@@ -6,6 +6,7 @@ use rtx_prim::Ray;
 
 use crate::BvhNode;
 use crate::Instance;
+use crate::PrimitiveSet;
 use crate::bvh;
 use crate::hit_unit_quad;
 use crate::hit_unit_sphere;
@@ -21,11 +22,43 @@ pub struct Scene<'a> {
 
     /// The hierarchy over `instances`, as returned by `bvh::build`.
     pub nodes: &'a [BvhNode],
+
+    primitives: PrimitiveSet,
 }
 
 impl<'a> Scene<'a> {
     pub fn new(instances: &'a [Instance], nodes: &'a [BvhNode]) -> Self {
-        Self { instances, nodes }
+        Self::specialized(instances, nodes, PrimitiveSet::ALL)
+    }
+
+    pub fn specialized(
+        instances: &'a [Instance],
+        nodes: &'a [BvhNode],
+        primitives: PrimitiveSet,
+    ) -> Self {
+        Self {
+            instances,
+            nodes,
+            primitives,
+        }
+    }
+
+    fn hit_primitive(
+        &self,
+        kind: u32,
+        ray: &Ray,
+        t_int: &mut Range<F>,
+        rec: &mut HitRecord,
+    ) -> bool {
+        if self.primitives.admits(primitive_kind::SPHERE, kind) {
+            hit_unit_sphere(ray, t_int, rec)
+        } else if self.primitives.admits(primitive_kind::QUAD, kind) {
+            hit_unit_quad(ray, t_int, rec)
+        } else if self.primitives.admits(primitive_kind::TRIANGLE, kind) {
+            hit_unit_triangle(ray, t_int, rec)
+        } else {
+            false
+        }
     }
 
     /// Whether anything lies along the ray within `range`. Cheaper than `hit`, since it
@@ -50,11 +83,7 @@ impl<'a> Scene<'a> {
                 let mut obj_rec = HitRecord::default();
                 let mut range = *range;
 
-                let hit = match inst.kind {
-                    primitive_kind::SPHERE => hit_unit_sphere(&obj_ray, &mut range, &mut obj_rec),
-                    primitive_kind::QUAD => hit_unit_quad(&obj_ray, &mut range, &mut obj_rec),
-                    _ => hit_unit_triangle(&obj_ray, &mut range, &mut obj_rec),
-                };
+                let hit = self.hit_primitive(inst.kind, &obj_ray, &mut range, &mut obj_rec);
 
                 if hit {
                     return true;
@@ -92,11 +121,7 @@ impl Hit for Scene<'_> {
                 let mut obj_rec = HitRecord::default();
                 let mut range = Range::new(t_int.start, closest);
 
-                let hit = match inst.kind {
-                    primitive_kind::SPHERE => hit_unit_sphere(&obj_ray, &mut range, &mut obj_rec),
-                    primitive_kind::QUAD => hit_unit_quad(&obj_ray, &mut range, &mut obj_rec),
-                    _ => hit_unit_triangle(&obj_ray, &mut range, &mut obj_rec),
-                };
+                let hit = self.hit_primitive(inst.kind, &obj_ray, &mut range, &mut obj_rec);
 
                 if hit {
                     hit_anything = true;

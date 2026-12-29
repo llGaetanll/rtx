@@ -62,6 +62,7 @@ struct QueuedBenchmark {
 struct Session {
     gpu: GpuContext,
     gpu_info: GpuInfo,
+    format: wgpu::TextureFormat,
     render_pipeline: wgpu::RenderPipeline,
     scene_buffers: SceneBuffers,
     scene: crate::scene_data::SceneInfo,
@@ -93,10 +94,10 @@ impl Session {
     ) -> Result<Self, Box<dyn Error>> {
         let current = benchmarks.remove(0);
         let gpu_info = gpu_info_from_adapter(&gpu.adapter);
-        let render_pipeline = gpu.create_pipeline(format);
 
         let scene = scene_data::load(&current.scene_path)?;
         let scene_buffers = gpu.upload_scene(&scene);
+        let render_pipeline = gpu.create_pipeline(format, scene_buffers.primitives);
 
         log::info!(
             "Running benchmark '{}' (scene: {})",
@@ -109,6 +110,7 @@ impl Session {
             tracks: current.def.camera.tracks(),
             gpu,
             gpu_info,
+            format,
             render_pipeline,
             scene_buffers,
             scene: scene.info(),
@@ -155,6 +157,9 @@ impl Session {
         let scene = scene_data::load(&next.scene_path)?;
         self.scene = scene.info();
         self.scene_buffers = self.gpu.upload_scene(&scene);
+        self.render_pipeline = self
+            .gpu
+            .create_pipeline(self.format, self.scene_buffers.primitives);
 
         self.camera_path = next.def.camera.path(next.def.output.frames);
         self.tracks = next.def.camera.tracks();

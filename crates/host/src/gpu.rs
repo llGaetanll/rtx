@@ -1,13 +1,14 @@
+use std::borrow::Cow;
 use std::error::Error;
 use std::ops::Range;
 use std::time::Instant;
 
+use rtx_obj::PrimitiveSet;
 use wgpu::InstanceDescriptor;
-use wgpu::include_spirv;
-use wgpu::include_spirv_raw;
 use wgpu::{self};
 
 use crate::band_height::BandHeight;
+use crate::spirv;
 
 /// Format of the image that passes are summed into.
 const ACCUM_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba32Float;
@@ -28,6 +29,10 @@ pub struct AccumulatedRender<'a> {
 /// The shader entry point that traces a scene.
 pub const FRAGMENT_ENTRY: &str = "trace_fs";
 
+const SHADER: &[u8] = include_bytes!(env!("shader.spv"));
+
+pub const PRIMITIVES_SPEC_ID: u32 = 0;
+
 /// Number of storage buffers a scene is bound as.
 const SCENE_BINDINGS: u32 = 8;
 
@@ -43,6 +48,7 @@ pub struct GpuContext {
 /// A scene uploaded to the GPU.
 pub struct SceneBuffers {
     pub bind_group: wgpu::BindGroup,
+    pub primitives: PrimitiveSet,
 
     /// Keeps the buffers behind `bind_group` alive.
     _buffers: Vec<wgpu::Buffer>,
@@ -65,6 +71,29 @@ fn storage_buffer<T: bytemuck::Pod + bytemuck::Zeroable>(
         contents: bytemuck::cast_slice(contents),
         usage: wgpu::BufferUsages::STORAGE,
     })
+}
+
+fn create_module(device: &wgpu::Device, source: Cow<'_, [u32]>) -> wgpu::ShaderModule {
+    let label = Some("shader");
+
+    if device
+        .features()
+        .contains(wgpu::Features::SPIRV_SHADER_PASSTHROUGH)
+    {
+        let descriptor = wgpu::ShaderModuleDescriptorSpirV { label, source };
+        // SAFETY: the module is the one the build script compiled for Vulkan, with at most
+        // the values of its specialization constants changed.
+        unsafe {
+            device.create_shader_module_passthrough(wgpu::ShaderModuleDescriptorPassthrough::SpirV(
+                descriptor,
+            ))
+        }
+    } else {
+        device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label,
+            source: wgpu::ShaderSource::SpirV(source),
+        })
+    }
 }
 
 impl GpuContext {
@@ -132,16 +161,7 @@ impl GpuContext {
             info.driver
         );
 
-        let shader_module = if device
-            .features()
-            .contains(wgpu::Features::SPIRV_SHADER_PASSTHROUGH)
-        {
-            let spirv = include_spirv_raw!(env!("shader.spv"));
-            // SAFETY: the module is the one the build script compiled for Vulkan.
-            unsafe { device.create_shader_module_passthrough(spirv) }
-        } else {
-            device.create_shader_module(include_spirv!(env!("shader.spv")))
-        };
+        let shader_module = create_module(&device, wgpu::util::make_spirv_raw(SHADER));
 
         let scene_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("scene_layout"),
@@ -231,14 +251,33 @@ impl GpuContext {
 
         SceneBuffers {
             bind_group,
+            primitives: PrimitiveSet::of(&scene.instances),
             _buffers: buffers,
         }
     }
 
+    fn trace_module(&self, primitives: PrimitiveSet) -> wgpu::ShaderModule {
+        let mut words = wgpu::util::make_spirv_raw(SHADER).into_owned();
+        assert!(
+            spirv::set_spec_constant(&mut words, PRIMITIVES_SPEC_ID, primitives.bits()),
+            "the shader has no constant for the primitives to trace"
+        );
+        log::debug!(
+            "specialized the shader for primitives {:#b}",
+            primitives.bits()
+        );
+
+        create_module(&self.device, Cow::Owned(words))
+    }
+
     /// A pipeline that traces a scene into a target of the given format, replacing what is
     /// there.
-    pub fn create_pipeline(&self, format: wgpu::TextureFormat) -> wgpu::RenderPipeline {
-        self.create_pipeline_with_blend(format, Some(wgpu::BlendState::REPLACE))
+    pub fn create_pipeline(
+        &self,
+        format: wgpu::TextureFormat,
+        primitives: PrimitiveSet,
+    ) -> wgpu::RenderPipeline {
+        self.create_pipeline_with_blend(format, primitives, Some(wgpu::BlendState::REPLACE))
     }
 
     /// A pipeline that traces a scene into a target of the given format, combining with
@@ -246,8 +285,10 @@ impl GpuContext {
     pub fn create_pipeline_with_blend(
         &self,
         format: wgpu::TextureFormat,
+        primitives: PrimitiveSet,
         blend: Option<wgpu::BlendState>,
     ) -> wgpu::RenderPipeline {
+        let trace_module = self.trace_module(primitives);
         let pipeline_layout = self
             .device
             .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -270,7 +311,7 @@ impl GpuContext {
                     compilation_options: Default::default(),
                 },
                 fragment: Some(wgpu::FragmentState {
-                    module: &self.shader_module,
+                    module: &trace_module,
                     entry_point: Some(FRAGMENT_ENTRY),
                     targets: &[Some(wgpu::ColorTargetState {
                         format,
@@ -301,7 +342,7 @@ impl GpuContext {
         mut on_tile_done: impl FnMut(&Accumulator),
     ) -> Result<Vec<f32>, Box<dyn Error>> {
         let tiling = Tiling::new(&self.device, req.width, req.height);
-        let mut accumulator = Accumulator::tiled(self, &tiling)?;
+        let mut accumulator = Accumulator::tiled(self, &tiling, req.scene.primitives)?;
 
         let pixels = (req.width as usize) * (req.height as usize) * 4;
         let mut image = vec![0.0; pixels];
@@ -529,7 +570,11 @@ pub struct Accumulator {
 
 impl Accumulator {
     /// An accumulator sized for the tiles of `tiling`, starting at the first.
-    pub fn tiled(gpu: &GpuContext, tiling: &Tiling) -> Result<Self, Box<dyn Error>> {
+    pub fn tiled(
+        gpu: &GpuContext,
+        tiling: &Tiling,
+        primitives: PrimitiveSet,
+    ) -> Result<Self, Box<dyn Error>> {
         let first = tiling
             .tiles()
             .next()
@@ -542,6 +587,7 @@ impl Accumulator {
             tiling.tile_width,
             tiling.tile_height,
             first,
+            primitives,
         )
     }
 
@@ -554,6 +600,7 @@ impl Accumulator {
         tile_width: u32,
         tile_height: u32,
         tile: Tile,
+        primitives: PrimitiveSet,
     ) -> Result<Self, Box<dyn Error>> {
         let (width, height) = (tile_width, tile_height);
 
@@ -566,6 +613,7 @@ impl Accumulator {
         };
         let pipeline = gpu.create_pipeline_with_blend(
             ACCUM_FORMAT,
+            primitives,
             Some(wgpu::BlendState {
                 color: additive,
                 alpha: additive,

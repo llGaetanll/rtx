@@ -240,14 +240,18 @@ impl LiveApp {
 
         let swapchain_format = crate::blit::surface_format(surface, &gpu.adapter);
 
-        let width = window_size.width.max(1);
-        let height = window_size.height.max(1);
-        let accumulator = Accumulator::tiled(&gpu, &Tiling::new(&gpu.device, width, height))?;
-        let blit = Blit::new(&gpu, accumulator.view(), swapchain_format);
-
         let scene = scene_data::load(&self.scene_path)?;
         self.scene = scene.info();
         let scene_buffers = gpu.upload_scene(&scene);
+
+        let width = window_size.width.max(1);
+        let height = window_size.height.max(1);
+        let accumulator = Accumulator::tiled(
+            &gpu,
+            &Tiling::new(&gpu.device, width, height),
+            scene_buffers.primitives,
+        )?;
+        let blit = Blit::new(&gpu, accumulator.view(), swapchain_format);
 
         let config = wgpu::SurfaceConfiguration {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,

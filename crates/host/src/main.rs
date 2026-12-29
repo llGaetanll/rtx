@@ -14,6 +14,7 @@ mod live_app;
 mod preview_app;
 mod render_app;
 mod scene_data;
+mod spirv;
 mod stats;
 mod window_surface;
 
