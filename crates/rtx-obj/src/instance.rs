@@ -19,6 +19,7 @@ pub mod primitive_kind {
     pub const SPHERE: u32 = 0;
     pub const QUAD: u32 = 1;
     pub const TRIANGLE: u32 = 2;
+    pub const CUBE: u32 = 3;
 }
 
 /// A unit primitive placed in the world by a transform.
@@ -74,15 +75,20 @@ impl Instance {
         Self::new(primitive_kind::SPHERE, transform, material)
     }
 
+    pub fn cube(min: Point3, max: Point3, xform: Mat4, material: MaterialInfo) -> Self {
+        let transform = xform * Mat4::from_translation(min) * Mat4::from_scale(max - min);
+        Self::new(primitive_kind::CUBE, transform, material)
+    }
+
     /// A box in world space containing the instance. It bounds the transformed corners
     /// of the unit primitive, so it can be larger than a rotated sphere needs.
     pub fn world_bbox(&self) -> Aabb {
         let transform = self.inv_transform.inverse();
 
-        let (lo, hi) = if self.kind == primitive_kind::SPHERE {
-            (Vec3::splat(-1.), Vec3::ONE)
-        } else {
-            (Vec3::ZERO, Vec3::new(1., 1., 0.))
+        let (lo, hi) = match self.kind {
+            primitive_kind::SPHERE => (Vec3::splat(-1.), Vec3::ONE),
+            primitive_kind::CUBE => (Vec3::ZERO, Vec3::ONE),
+            _ => (Vec3::ZERO, Vec3::new(1., 1., 0.)),
         };
 
         let mut min = Vec3::splat(F::INFINITY);
@@ -268,6 +274,72 @@ pub fn unit_triangle_surface(p: Point3, rec: &mut HitRecord) {
     rec.u = p.x;
     rec.v = p.y;
     rec.norm = Vec3::Z;
+}
+
+pub fn hit_unit_cube(ray: &Ray, t_int: &Range<F>, t: &mut F) -> bool {
+    let mut crossing = Range::default();
+    if !cross_unit_cube(ray, &mut crossing) {
+        return false;
+    }
+
+    if t_int.contains(&crossing.start) {
+        *t = crossing.start;
+    } else if t_int.contains(&crossing.end) {
+        *t = crossing.end;
+    } else {
+        return false;
+    }
+
+    true
+}
+
+pub fn unit_cube_surface(p: Point3, rec: &mut HitRecord) {
+    let from_center = p - Vec3::splat(0.5);
+    let distance = from_center.abs();
+
+    if distance.x >= distance.y && distance.x >= distance.z {
+        rec.norm = Vec3::X * from_center.x.signum();
+        rec.u = p.z;
+        rec.v = p.y;
+    } else if distance.y >= distance.z {
+        rec.norm = Vec3::Y * from_center.y.signum();
+        rec.u = p.x;
+        rec.v = p.z;
+    } else {
+        rec.norm = Vec3::Z * from_center.z.signum();
+        rec.u = p.x;
+        rec.v = p.y;
+    }
+}
+
+pub fn cross_unit_cube(ray: &Ray, crossing: &mut Range<F>) -> bool {
+    let inv_dir = Vec3::ONE / ray.dir();
+    let t0 = -ray.orig() * inv_dir;
+    let t1 = (Vec3::ONE - ray.orig()) * inv_dir;
+
+    crossing.start = t0.min(t1).max_element();
+    crossing.end = t0.max(t1).min_element();
+
+    crossing.start < crossing.end
+}
+
+pub fn cross_unit_sphere(ray: &Ray, crossing: &mut Range<F>) -> bool {
+    let oc = -ray.orig();
+
+    let a = ray.dir().length_squared();
+    let h = ray.dir().dot(oc);
+    let c = oc.length_squared() - 1.0;
+
+    let disc = h * h - a * c;
+    if disc <= 0.0 {
+        return false;
+    }
+
+    let sqrtd = disc.sqrt();
+    crossing.start = (h - sqrtd) / a;
+    crossing.end = (h + sqrtd) / a;
+
+    true
 }
 
 /// A world space ray in object space. Its direction is not normalized, so `t` means

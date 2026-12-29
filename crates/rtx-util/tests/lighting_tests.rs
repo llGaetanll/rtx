@@ -105,6 +105,7 @@ impl Fixture {
                 metals: &self.metals,
                 dielectrics: &[],
                 diffuse_lights: &self.diffuse_lights,
+                isotropics: &[],
                 kinds: KindSet::ALL,
             },
             TextureTable {

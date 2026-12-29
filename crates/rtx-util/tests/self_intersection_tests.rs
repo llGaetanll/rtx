@@ -64,7 +64,7 @@ fn self_hits(dist: F, grid: usize, dirs: usize) -> (usize, usize) {
             let mut first = HitRecord::default();
             let mut reach = Range::new(ray_epsilon(&camera), F::MAX);
             assert!(
-                world.hit(&camera, &mut reach, &mut first),
+                world.hit(&mut 1, &camera, &mut reach, &mut first),
                 "the camera ray missed the wall it was aimed at"
             );
             let (p, norm) = (first.p, first.norm);
@@ -76,7 +76,7 @@ fn self_hits(dist: F, grid: usize, dirs: usize) -> (usize, usize) {
                 let mut rec = HitRecord::default();
 
                 total += 1;
-                if world.hit(&ray, &mut range, &mut rec) {
+                if world.hit(&mut 1, &ray, &mut range, &mut rec) {
                     hits += 1;
                 }
             }

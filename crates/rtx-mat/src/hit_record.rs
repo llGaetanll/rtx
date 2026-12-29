@@ -35,6 +35,8 @@ pub struct HitRecord {
 
     /// Index into the light buffer, or `NOT_A_LIGHT`.
     pub light_index: u32,
+
+    pub medium: bool,
 }
 
 impl Default for HitRecord {
@@ -48,6 +50,7 @@ impl Default for HitRecord {
             v: 0.,
             front_face: false,
             light_index: NOT_A_LIGHT,
+            medium: false,
         }
     }
 }

@@ -2,6 +2,7 @@
 
 use rtx_mat::Dielectric;
 use rtx_mat::DiffuseLight;
+use rtx_mat::Isotropic;
 use rtx_mat::Lambertian;
 use rtx_mat::MaterialTable;
 use rtx_mat::Metal;
@@ -102,13 +103,20 @@ pub fn trace_fs(
     #[spirv(descriptor_set = 0, binding = 5, storage_buffer)] solids: &[SolidTexture],
     #[spirv(descriptor_set = 0, binding = 6, storage_buffer)] lights: &[Light],
     #[spirv(descriptor_set = 0, binding = 7, storage_buffer)] bvh: &[BvhNode],
+    #[spirv(descriptor_set = 0, binding = 8, storage_buffer)] isotropics: &[Isotropic],
     output: &mut Vec4,
 ) {
     let cam = rtx_util::Camera::new(cam_params_from_constants(constants));
 
-    let world = Scene::specialized(instances, bvh, KindSet::from_bits(primitives));
-
     let materials = KindSet::from_bits(materials);
+    let world = Scene {
+        instances,
+        nodes: bvh,
+        isotropics,
+        primitives: KindSet::from_bits(primitives),
+        materials,
+    };
+
     let light_count = if materials.contains(material_kind::DIFFUSE_LIGHT) {
         constants.light_count as usize
     } else {
@@ -120,6 +128,7 @@ pub fn trace_fs(
         metals,
         dielectrics,
         diffuse_lights,
+        isotropics,
         kinds: materials,
     };
     let tex_table = TextureTable { solids };

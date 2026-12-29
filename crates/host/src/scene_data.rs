@@ -6,6 +6,7 @@ use std::path::PathBuf;
 
 use rtx_mat::Dielectric;
 use rtx_mat::DiffuseLight;
+use rtx_mat::Isotropic;
 use rtx_mat::Lambertian;
 use rtx_mat::MaterialInfo;
 use rtx_mat::Metal;
@@ -44,6 +45,7 @@ pub struct SceneData {
     pub metals: Vec<Metal>,
     pub dielectrics: Vec<Dielectric>,
     pub diffuse_lights: Vec<DiffuseLight>,
+    pub isotropics: Vec<Isotropic>,
     pub solids: Vec<SolidTexture>,
 
     /// The emitting surfaces, each of which is also in `instances`.
@@ -122,6 +124,14 @@ impl SceneData {
 
         MaterialInfo::diffuse_light((self.diffuse_lights.len() - 1) as u32)
     }
+
+    fn isotropic(&mut self, color: Color, density: f32) -> MaterialInfo {
+        let tex = self.solid(color);
+        self.isotropics
+            .push(Isotropic::new(TextureInfo::solid(tex), density));
+
+        MaterialInfo::isotropic((self.isotropics.len() - 1) as u32)
+    }
 }
 
 /// A scene file as written.
@@ -144,6 +154,7 @@ enum MaterialDef {
     Metal { color: [f32; 3], fuzz: f32 },
     Dielectric { ior: f32 },
     DiffuseLight { color: [f32; 3] },
+    Isotropic { color: [f32; 3], density: f32 },
 }
 
 /// An object as written in a scene file. The optional `name` is only used in error
@@ -185,6 +196,17 @@ enum ObjectDef {
         #[serde(default)]
         translate: [f32; 3],
     },
+    Cube {
+        #[serde(default)]
+        name: Option<String>,
+        material: String,
+        min: [f32; 3],
+        max: [f32; 3],
+        #[serde(default)]
+        rotate_y: f32,
+        #[serde(default)]
+        translate: [f32; 3],
+    },
     Mesh {
         #[serde(default)]
         name: Option<String>,
@@ -211,6 +233,7 @@ impl ObjectDef {
             | Self::Quad { material, .. }
             | Self::Triangle { material, .. }
             | Self::Box { material, .. }
+            | Self::Cube { material, .. }
             | Self::Mesh { material, .. } => material,
         }
     }
@@ -222,6 +245,7 @@ impl ObjectDef {
             Self::Quad { name, .. } => ("quad", name),
             Self::Triangle { name, .. } => ("triangle", name),
             Self::Box { name, .. } => ("box", name),
+            Self::Cube { name, .. } => ("cube", name),
             Self::Mesh { name, .. } => ("mesh", name),
         };
 
@@ -297,6 +321,12 @@ fn build(file: &SceneFile, dir: &Path) -> Result<SceneData, Box<dyn Error>> {
             MaterialDef::Metal { color: c, fuzz } => scene.metal(color(c), fuzz),
             MaterialDef::Dielectric { ior } => scene.dielectric(ior),
             MaterialDef::DiffuseLight { color: c } => scene.diffuse_light(color(c)),
+            MaterialDef::Isotropic { color: c, density } => {
+                if density <= 0.0 {
+                    return Err(format!("material \"{name}\" needs a positive density").into());
+                }
+                scene.isotropic(color(c), density)
+            }
         };
         materials.insert(name.as_str(), info);
     }
@@ -310,6 +340,16 @@ fn build(file: &SceneFile, dir: &Path) -> Result<SceneData, Box<dyn Error>> {
                 materials.keys().copied().collect::<Vec<_>>().join(", ")
             )
         })?;
+
+        let solid = matches!(object, ObjectDef::Sphere { .. } | ObjectDef::Cube { .. });
+        if material.kind == material_kind::ISOTROPIC && !solid {
+            return Err(format!(
+                "{} cannot hold an isotropic material, which has to fill a solid. \
+                 Only spheres and cubes can.",
+                object.label(index)
+            )
+            .into());
+        }
 
         match *object {
             ObjectDef::Sphere { center, radius, .. } => {
@@ -372,6 +412,36 @@ fn build(file: &SceneFile, dir: &Path) -> Result<SceneData, Box<dyn Error>> {
                     scene.quad(q, u, v, material);
                 }
             }
+            ObjectDef::Cube {
+                min,
+                max,
+                rotate_y,
+                translate,
+                ..
+            } => {
+                let (min, max) = (point(min), point(max));
+                if (max - min).min_element() <= 0.0 {
+                    return Err(format!(
+                        "{} needs a max corner greater than its min on every axis",
+                        object.label(index)
+                    )
+                    .into());
+                }
+                if material.kind == material_kind::DIFFUSE_LIGHT {
+                    return Err(format!(
+                        "{} is an emissive cube, which cannot be sampled as a light. \
+                         Use a box instead.",
+                        object.label(index)
+                    )
+                    .into());
+                }
+                let transform = Mat4::from_translation(vector(translate))
+                    * Mat4::from_rotation_y(rotate_y.to_radians());
+
+                scene
+                    .instances
+                    .push(Instance::cube(min, max, transform, material));
+            }
             ObjectDef::Mesh {
                 ref path,
                 scale,
@@ -428,6 +498,8 @@ fn build(file: &SceneFile, dir: &Path) -> Result<SceneData, Box<dyn Error>> {
 
 #[cfg(test)]
 mod tests {
+    use rtx_obj::primitive_kind;
+
     use super::*;
 
     const SCENES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../scenes");
@@ -462,6 +534,7 @@ mod tests {
                     material_kind::METAL => scene.metals.len(),
                     material_kind::DIELECTRIC => scene.dielectrics.len(),
                     material_kind::DIFFUSE_LIGHT => scene.diffuse_lights.len(),
+                    material_kind::ISOTROPIC => scene.isotropics.len(),
                     other => panic!("{name} uses unknown material kind {other}"),
                 };
 
@@ -598,6 +671,34 @@ mod tests {
         };
 
         assert!(error.contains("kettle.stl"), "{error}");
+    }
+
+    const SMOKE: &str = r#"
+        background = [0.0, 0.0, 0.0]
+        [materials.smoke]
+        type = "isotropic"
+        color = [1.0, 1.0, 1.0]
+        density = 0.5
+        [[objects]]
+        type = "cube"
+        material = "smoke"
+        min = [0.0, 0.0, 0.0]
+        max = [1.0, 2.0, 3.0]
+    "#;
+
+    #[test]
+    fn a_cube_of_smoke_is_one_instance() {
+        let scene = parse(SMOKE).unwrap();
+
+        assert_eq!(scene.instances.len(), 1);
+        assert_eq!(scene.instances[0].kind, primitive_kind::CUBE);
+        assert_eq!(scene.isotropics[0].density(), 0.5);
+    }
+
+    #[test]
+    fn smoke_has_to_fill_a_solid() {
+        assert!(parse(&SMOKE.replace("\"cube\"", "\"box\"")).is_err());
+        assert!(parse(&SMOKE.replace("0.5", "0.0")).is_err());
     }
 
     #[test]

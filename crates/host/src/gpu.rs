@@ -31,7 +31,7 @@ pub const FRAGMENT_ENTRY: &str = "trace_fs";
 const SHADER: &[u8] = include_bytes!(env!("shader.spv"));
 
 /// Number of storage buffers a scene is bound as.
-const SCENE_BINDINGS: u32 = 8;
+const SCENE_BINDINGS: u32 = 9;
 
 /// The GPU device, with the shader and layouts shared by everything drawn on it.
 pub struct GpuContext {
@@ -231,6 +231,7 @@ impl GpuContext {
             storage_buffer(&self.device, "solids", &scene.solids),
             storage_buffer(&self.device, "lights", &scene.lights),
             storage_buffer(&self.device, "bvh", &scene.bvh),
+            storage_buffer(&self.device, "isotropics", &scene.isotropics),
         ];
 
         let bind_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {

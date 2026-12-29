@@ -27,7 +27,7 @@ fn trace(mut instances: Vec<Instance>, ray: &Ray) -> Option<HitRecord> {
     let mut rec = HitRecord::default();
 
     Scene::new(&instances, &nodes)
-        .hit(ray, &mut Range::new(0.001, F::MAX), &mut rec)
+        .hit(&mut 1, ray, &mut Range::new(0.001, F::MAX), &mut rec)
         .then_some(rec)
 }
 

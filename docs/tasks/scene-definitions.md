@@ -103,6 +103,7 @@ on an object is documentation; nothing looks it up.
 | `metal` | `color`, `fuzz` (0.0-1.0) |
 | `dielectric` | `ior` |
 | `diffuse_light` | `color`, values above 1.0 make it a light rather than a bright surface |
+| `isotropic` | `color`, `density`: smoke or fog filling a `sphere` or `cube` |
 
 ### Objects
 
@@ -112,6 +113,7 @@ on an object is documentation; nothing looks it up.
 | `quad` | `corner`, `u`, `v` |
 | `triangle` | `vertices`, a list of three points |
 | `box` | `min`, `max`, optional `rotate_y` (degrees), optional `translate` |
+| `cube` | the same as `box`, but a single solid |
 | `mesh` | `path` to a binary STL file, optional `scale`, `rotate_y`, `translate` |
 
 A quad is a corner and the two edge vectors leading away from it, so it is any

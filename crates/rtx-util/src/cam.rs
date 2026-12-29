@@ -61,6 +61,14 @@ fn power_heuristic(pdf: F, other: F) -> F {
     if a + b <= 0. { 0. } else { a / (a + b) }
 }
 
+fn scatter_pdf(rec: &HitRecord, dir: Vec3) -> F {
+    if rec.medium {
+        1. / (4. * PI)
+    } else {
+        rec.norm.dot(dir).max(0.) / PI
+    }
+}
+
 /// The settings a `Camera` is built from.
 #[repr(C)]
 pub struct CameraParams {
@@ -249,7 +257,7 @@ impl Camera {
                 F::MAX,
             );
 
-            if !world.hit(&ray, &mut range, &mut rec) {
+            if !world.hit(state, &ray, &mut range, &mut rec) {
                 accumulated += throughput * self.background;
                 break;
             }
@@ -314,7 +322,7 @@ impl Camera {
             prev_pdf_bsdf = if specular {
                 0.
             } else {
-                rec.norm.dot(scattered.dir().normalize()).max(0.) / PI
+                scatter_pdf(&rec, scattered.dir().normalize())
             };
 
             ray = scattered;
@@ -325,10 +333,6 @@ impl Camera {
         accumulated
     }
 
-    /// The light reaching a matte surface directly from one randomly sampled light.
-    ///
-    /// `albedo` is the surface's color and `came_from` the length of the ray that hit it.
-    /// Only valid for Lambertian surfaces, whose reflectance it assumes.
     #[allow(clippy::too_many_arguments)]
     fn direct_light(
         state: &mut RandState,
@@ -347,8 +351,8 @@ impl Camera {
             return Color::ZERO;
         }
 
-        let cos_surf = rec.norm.dot(sample.dir);
-        if cos_surf <= 0. {
+        let pdf_bsdf = scatter_pdf(rec, sample.dir);
+        if pdf_bsdf <= 0. {
             return Color::ZERO;
         }
 
@@ -357,7 +361,7 @@ impl Camera {
             ray_epsilon_at(shadow.orig(), 1., came_from),
             sample.dist * SHADOW_REACH,
         );
-        if world.occluded(&shadow, &range) {
+        if world.occluded(state, &shadow, &range) {
             return Color::ZERO;
         }
 
@@ -377,10 +381,9 @@ impl Camera {
             light_rec.p,
         );
 
-        let pdf_bsdf = cos_surf / PI;
         let weight = power_heuristic(sample.pdf, pdf_bsdf);
 
-        albedo * emitted * (cos_surf / PI * weight / sample.pdf)
+        albedo * emitted * (pdf_bsdf * weight / sample.pdf)
     }
 
     /// A linear color with gamma 2 applied.

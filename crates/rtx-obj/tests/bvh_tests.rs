@@ -5,6 +5,7 @@ use rtx_obj::BvhNode;
 use rtx_obj::Instance;
 use rtx_obj::Scene;
 use rtx_obj::bvh;
+use rtx_obj::hit_unit_cube;
 use rtx_obj::hit_unit_quad;
 use rtx_obj::hit_unit_sphere;
 use rtx_obj::hit_unit_triangle;
@@ -29,6 +30,7 @@ fn scan(instances: &[Instance], ray: &Ray, t_int: &Range<F>) -> Option<F> {
             primitive_kind::SPHERE => hit_unit_sphere(&ray, &range, &mut closest),
             primitive_kind::QUAD => hit_unit_quad(&ray, &range, &mut closest),
             primitive_kind::TRIANGLE => hit_unit_triangle(&ray, &range, &mut closest),
+            primitive_kind::CUBE => hit_unit_cube(&ray, &range, &mut closest),
             kind => panic!("unknown primitive kind {kind}"),
         };
     }
@@ -89,7 +91,7 @@ fn the_tree_finds_what_the_scan_finds() {
 
             let mut rec = HitRecord::default();
             let mut range = t_int;
-            let found = world.hit(ray, &mut range, &mut rec);
+            let found = world.hit(&mut 1, ray, &mut range, &mut rec);
 
             match scan(&instances, ray, &t_int) {
                 Some(expected) => {
@@ -118,7 +120,7 @@ fn occlusion_agrees_with_the_scan() {
         let range = Range::new(0.001, 0.6);
 
         assert_eq!(
-            world.occluded(ray, &range),
+            world.occluded(&mut 1, ray, &range),
             scan(&instances, ray, &range).is_some(),
             "ray {n}: occlusion and the scan disagree"
         );

@@ -13,7 +13,7 @@
    - Reference: `ray-tracing-in-one-weekend/src/main.rs:cornell_box`
 5. [ ] Image textures - see [docs/tasks/image-textures.md](docs/tasks/image-textures.md)
 6. [ ] Noise textures (Perlin noise) - see [docs/tasks/perlin-noise.md](docs/tasks/perlin-noise.md)
-7. [ ] Volumes / participating media (smoke, fog) - see [docs/tasks/volumes.md](docs/tasks/volumes.md)
+7. [x] Volumes / participating media (smoke, fog) - see [docs/tasks/volumes.md](docs/tasks/volumes.md)
 8. [x] Importance sampling / PDF sampling for lights
 
 ## Testing Infrastructure

@@ -11,6 +11,7 @@ use rtx_tex::TextureTable;
 use crate::Dielectric;
 use crate::DiffuseLight;
 use crate::HitRecord;
+use crate::Isotropic;
 use crate::Lambertian;
 use crate::Material;
 use crate::Metal;
@@ -22,6 +23,7 @@ pub mod material_kind {
     pub const METAL: u32 = 1;
     pub const DIELECTRIC: u32 = 2;
     pub const DIFFUSE_LIGHT: u32 = 3;
+    pub const ISOTROPIC: u32 = 4;
 }
 
 /// A reference to a material: which array of the `MaterialTable`, and where in it.
@@ -60,6 +62,13 @@ impl MaterialInfo {
             index,
         }
     }
+
+    pub const fn isotropic(index: u32) -> Self {
+        Self {
+            kind: material_kind::ISOTROPIC,
+            index,
+        }
+    }
 }
 
 /// Every material in a scene, grouped by kind. As a `Material`, it dispatches to the
@@ -70,6 +79,7 @@ pub struct MaterialTable<'a> {
     pub metals: &'a [Metal],
     pub dielectrics: &'a [Dielectric],
     pub diffuse_lights: &'a [DiffuseLight],
+    pub isotropics: &'a [Isotropic],
     pub kinds: KindSet,
 }
 
@@ -91,6 +101,8 @@ impl Material for MaterialTable<'_> {
             self.metals[index].scatter(state, tex_table, incoming, rec, scattered, attenuation)
         } else if self.kinds.admits(material_kind::DIELECTRIC, rec.mat.kind) {
             self.dielectrics[index].scatter(state, tex_table, incoming, rec, scattered, attenuation)
+        } else if self.kinds.admits(material_kind::ISOTROPIC, rec.mat.kind) {
+            self.isotropics[index].scatter(state, tex_table, incoming, rec, scattered, attenuation)
         } else {
             false
         }

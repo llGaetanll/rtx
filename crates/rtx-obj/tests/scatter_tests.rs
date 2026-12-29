@@ -26,7 +26,7 @@ fn hit_instance(instance: &Instance, ray: &Ray) -> Option<HitRecord> {
     let mut t_range = Range::new(0.001, f32::MAX);
 
     Scene::new(&instances, &nodes)
-        .hit(ray, &mut t_range, &mut rec)
+        .hit(&mut 1, ray, &mut t_range, &mut rec)
         .then_some(rec)
 }
 
