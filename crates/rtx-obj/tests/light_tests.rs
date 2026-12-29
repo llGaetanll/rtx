@@ -103,7 +103,7 @@ fn pdf_agrees_with_the_density_sample_produced() {
     for _ in 0..10_000 {
         let sample = lights.sample(&mut state, from);
 
-        let recovered = lights.pdf(sample.index, from, sample.dir, sample.dist);
+        let recovered = lights.pdf(sample.index, sample.dir, sample.dist);
 
         assert!(
             (recovered - sample.pdf).abs() <= sample.pdf * 1e-5,
@@ -120,14 +120,14 @@ fn selection_probability_is_included_once() {
 
     let from = Point3::new(0.5, 0.5, 2.0);
 
-    let single = Lights::new(&one).pdf(0, from, Vec3::new(0.0, 0.0, -1.0), 2.0);
-    let quadruple = Lights::new(&four).pdf(2, from, Vec3::new(0.0, 0.0, -1.0), 2.0);
+    let single = Lights::new(&one).pdf(0, Vec3::new(0.0, 0.0, -1.0), 2.0);
+    let quadruple = Lights::new(&four).pdf(2, Vec3::new(0.0, 0.0, -1.0), 2.0);
 
     assert!((single - 4.0 * quadruple).abs() < 1e-6);
 
     let mut state: RandState = 7;
     let sampled = Lights::new(&four).sample(&mut state, from);
-    let direct = Lights::new(&one).pdf(0, from, sampled.dir, sampled.dist);
+    let direct = Lights::new(&one).pdf(0, sampled.dir, sampled.dist);
 
     assert!((direct - 4.0 * sampled.pdf).abs() < direct * 1e-5);
 }
@@ -146,7 +146,7 @@ fn a_point_behind_the_light_gets_no_sample() {
     }
 
     let edge_on = Vec3::new(1.0, 0.0, 0.0);
-    assert_eq!(lights.pdf(0, behind, edge_on, 2.0), 0.0);
+    assert_eq!(lights.pdf(0, edge_on, 2.0), 0.0);
 }
 
 #[test]
@@ -156,5 +156,5 @@ fn an_empty_light_list_samples_to_nothing() {
 
     assert!(lights.is_empty());
     assert_eq!(lights.sample(&mut state, Point3::ZERO).pdf, 0.0);
-    assert_eq!(lights.pdf(0, Point3::ZERO, Vec3::Z, 1.0), 0.0);
+    assert_eq!(lights.pdf(0, Vec3::Z, 1.0), 0.0);
 }

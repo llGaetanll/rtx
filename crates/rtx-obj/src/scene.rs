@@ -134,7 +134,7 @@ impl<'a> Scene<'a> {
         }
 
         let density = self.isotropics[inst.material.index as usize].density();
-        let free_path = -rand::rand_f(state).ln() / density;
+        let free_path = -(1. - rand::rand_f(state)).ln() / density;
         let scatter = start + free_path / ray.dir().length();
         if scatter >= end {
             return false;

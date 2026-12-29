@@ -194,7 +194,7 @@ impl<'a> Lights<'a> {
 
     /// The density `sample` has for picking direction `dir`, which reaches light `index`
     /// at distance `dist`. Zero when `index` is not a light.
-    pub fn pdf(&self, index: usize, from: Point3, dir: Vec3, dist: F) -> F {
+    pub fn pdf(&self, index: usize, dir: Vec3, dist: F) -> F {
         if index >= self.count {
             return 0.;
         }
@@ -202,7 +202,7 @@ impl<'a> Lights<'a> {
         let light = &self.lights[index];
 
         let pdf = match light.kind {
-            light_kind::QUAD => quad_pdf(light, from, dir, dist),
+            light_kind::QUAD => quad_pdf(light, dir, dist),
             _ => triangle_pdf(light, dir, dist),
         };
 
@@ -233,7 +233,7 @@ fn quad_sample(light: &Light, state: &mut RandState, from: Point3) -> LightSampl
     LightSample {
         dir,
         dist,
-        pdf: quad_pdf(light, from, dir, dist),
+        pdf: quad_pdf(light, dir, dist),
         index: 0,
         u: a,
         v: b,
@@ -242,7 +242,7 @@ fn quad_sample(light: &Light, state: &mut RandState, from: Point3) -> LightSampl
 
 /// The density `quad_sample` has for picking `dir`, which reaches the light at
 /// distance `dist`. Zero from behind the light or at a grazing angle.
-fn quad_pdf(light: &Light, _from: Point3, dir: Vec3, dist: F) -> F {
+fn quad_pdf(light: &Light, dir: Vec3, dist: F) -> F {
     let cos_light = light.norm().dot(-dir);
 
     if cos_light <= EPSILON_COS || light.area <= 0. {
