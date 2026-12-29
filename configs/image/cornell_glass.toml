@@ -1,0 +1,28 @@
+# The Cornell box with a glass sphere, framed exactly as `cornell_box.toml`
+# frames the original so the two hang together: the room's front opening lands
+# on the four edges of the image. With a 40 degree vertical field of view that
+# fixes the distance, since the room is 785.7828 tall and
+# (785.7828 / 2) / tan(20 degrees) = 1079.46 in front of the opening plane.
+#
+# Sized for a first look rather than for paper. The print is the same numbers
+# with the output scaled up and the samples raised.
+
+type = "image"
+
+[camera]
+position = [277.5, 392.8914, -1079.4603]
+look_at = [277.5, 392.8914, 0.0]
+vup = [0.0, 1.0, 0.0]
+fov = 40.0
+defocus_angle = 0.0
+focus_dist = 1079.4603
+
+# Glass needs the bounces: a ray entering the sphere spends several of them
+# inside it before it is back in the room looking for the panel.
+[quality]
+samples = 400
+bounces = 50
+
+[output]
+width = 420
+height = 594
