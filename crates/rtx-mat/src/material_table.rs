@@ -1,11 +1,10 @@
 use bytemuck::Pod;
 use bytemuck::Zeroable;
-use rtx_prim::Color;
-use rtx_prim::F;
 use rtx_prim::KindSet;
-use rtx_prim::Point3;
 use rtx_prim::RandState;
 use rtx_prim::Ray;
+use rtx_spectrum::Spectrum;
+use rtx_spectrum::Wavelengths;
 use rtx_tex::TextureTable;
 
 use crate::Dielectric;
@@ -88,21 +87,54 @@ impl Material for MaterialTable<'_> {
         &self,
         state: &mut RandState,
         tex_table: &TextureTable<'_>,
+        wavelengths: &mut Wavelengths,
         incoming: &Ray,
         rec: &HitRecord,
         scattered: &mut Ray,
-        attenuation: &mut Color,
+        attenuation: &mut Spectrum,
     ) -> bool {
         let index = rec.mat.index as usize;
 
         if self.kinds.admits(material_kind::LAMBERTIAN, rec.mat.kind) {
-            self.lambertians[index].scatter(state, tex_table, incoming, rec, scattered, attenuation)
+            self.lambertians[index].scatter(
+                state,
+                tex_table,
+                wavelengths,
+                incoming,
+                rec,
+                scattered,
+                attenuation,
+            )
         } else if self.kinds.admits(material_kind::METAL, rec.mat.kind) {
-            self.metals[index].scatter(state, tex_table, incoming, rec, scattered, attenuation)
+            self.metals[index].scatter(
+                state,
+                tex_table,
+                wavelengths,
+                incoming,
+                rec,
+                scattered,
+                attenuation,
+            )
         } else if self.kinds.admits(material_kind::DIELECTRIC, rec.mat.kind) {
-            self.dielectrics[index].scatter(state, tex_table, incoming, rec, scattered, attenuation)
+            self.dielectrics[index].scatter(
+                state,
+                tex_table,
+                wavelengths,
+                incoming,
+                rec,
+                scattered,
+                attenuation,
+            )
         } else if self.kinds.admits(material_kind::ISOTROPIC, rec.mat.kind) {
-            self.isotropics[index].scatter(state, tex_table, incoming, rec, scattered, attenuation)
+            self.isotropics[index].scatter(
+                state,
+                tex_table,
+                wavelengths,
+                incoming,
+                rec,
+                scattered,
+                attenuation,
+            )
         } else {
             false
         }
@@ -124,20 +156,18 @@ impl Material for MaterialTable<'_> {
         &self,
         state: &mut RandState,
         tex_table: &TextureTable<'_>,
+        wavelengths: &Wavelengths,
         rec: &HitRecord,
-        u: F,
-        v: F,
-        point: Point3,
-    ) -> Color {
+    ) -> Spectrum {
         let index = rec.mat.index as usize;
 
         if self
             .kinds
             .admits(material_kind::DIFFUSE_LIGHT, rec.mat.kind)
         {
-            self.diffuse_lights[index].emitted(state, tex_table, rec, u, v, point)
+            self.diffuse_lights[index].emitted(state, tex_table, wavelengths, rec)
         } else {
-            Color::new(0., 0., 0.)
+            Spectrum::ZERO
         }
     }
 }

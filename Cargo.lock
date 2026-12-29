@@ -1239,6 +1239,7 @@ dependencies = [
  "rtx-mat",
  "rtx-obj",
  "rtx-prim",
+ "rtx-spectrum",
  "rtx-tex",
  "serde",
  "serde_json",
@@ -2661,6 +2662,7 @@ version = "0.1.0"
 dependencies = [
  "bytemuck",
  "rtx-prim",
+ "rtx-spectrum",
  "rtx-tex",
  "spirv-std",
 ]
@@ -2672,6 +2674,7 @@ dependencies = [
  "bytemuck",
  "rtx-mat",
  "rtx-prim",
+ "rtx-spectrum",
  "rtx-tex",
  "spirv-std",
 ]
@@ -2685,11 +2688,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "rtx-spectrum"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "rtx-prim",
+ "spirv-std",
+]
+
+[[package]]
 name = "rtx-tex"
 version = "0.1.0"
 dependencies = [
  "bytemuck",
  "rtx-prim",
+ "rtx-spectrum",
 ]
 
 [[package]]
@@ -2699,6 +2712,7 @@ dependencies = [
  "rtx-mat",
  "rtx-obj",
  "rtx-prim",
+ "rtx-spectrum",
  "rtx-tex",
  "spirv-std",
 ]
@@ -2952,6 +2966,7 @@ dependencies = [
  "rtx-mat",
  "rtx-obj",
  "rtx-prim",
+ "rtx-spectrum",
  "rtx-tex",
  "rtx-util",
  "shared",

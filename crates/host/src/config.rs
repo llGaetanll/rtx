@@ -370,7 +370,7 @@ impl Camera {
             px_samples: quality.samples,
             max_ray_bounce: quality.bounces,
             seed: 0,
-            background: scene.background,
+            background: bytemuck::cast(scene.background),
             light_count: scene.light_count,
         }
     }

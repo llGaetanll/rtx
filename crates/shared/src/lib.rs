@@ -43,8 +43,7 @@ pub struct ShaderConstants {
     /// independent noise.
     pub seed: u32,
 
-    /// Color seen by a ray that escapes the scene.
-    pub background: [f32; 3],
+    pub background: [f32; 4],
 
     /// Number of real entries in the light buffer, which holds one zeroed placeholder
     /// when the scene has no lights.

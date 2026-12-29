@@ -1,5 +1,5 @@
-use rtx_prim::Color;
 use rtx_prim::Vec3;
+use rtx_spectrum::ScaledCurve;
 use rtx_util::Camera;
 use rtx_util::CameraParams;
 
@@ -20,7 +20,7 @@ fn test_camera_gimbal_lock_looking_down() {
         max_ray_bounce: 10,
         img_width: 100,
         img_height: 100,
-        background: Color::new(0.7, 0.8, 1.0),
+        background: ScaledCurve::default(),
     });
 
     let mut state = 42u32;
@@ -51,7 +51,7 @@ fn test_camera_gimbal_lock_looking_up() {
         max_ray_bounce: 10,
         img_width: 100,
         img_height: 100,
-        background: Color::new(0.7, 0.8, 1.0),
+        background: ScaledCurve::default(),
     });
 
     let mut state = 42u32;
@@ -81,7 +81,7 @@ fn test_camera_looking_down_with_correct_vup() {
         max_ray_bounce: 10,
         img_width: 100,
         img_height: 100,
-        background: Color::new(0.7, 0.8, 1.0),
+        background: ScaledCurve::default(),
     });
 
     let mut state = 42u32;
@@ -111,7 +111,7 @@ fn test_camera_looking_up_with_correct_vup() {
         max_ray_bounce: 10,
         img_width: 100,
         img_height: 100,
-        background: Color::new(0.7, 0.8, 1.0),
+        background: ScaledCurve::default(),
     });
 
     let mut state = 42u32;

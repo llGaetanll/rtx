@@ -1,8 +1,8 @@
 use bytemuck::Pod;
 use bytemuck::Zeroable;
-use rtx_prim::Color;
 use rtx_prim::F;
 use rtx_prim::Point3;
+use rtx_spectrum::Spectrum;
 
 use crate::SolidTexture;
 use crate::Texture;
@@ -37,7 +37,14 @@ pub struct TextureTable<'a> {
 }
 
 impl Texture for TextureTable<'_> {
-    fn value(&self, info: TextureInfo, u: F, v: F, point: Point3) -> Color {
-        self.solids[info.index as usize].value(info, u, v, point)
+    fn value(
+        &self,
+        info: TextureInfo,
+        micrometers: Spectrum,
+        u: F,
+        v: F,
+        point: Point3,
+    ) -> Spectrum {
+        self.solids[info.index as usize].value(info, micrometers, u, v, point)
     }
 }

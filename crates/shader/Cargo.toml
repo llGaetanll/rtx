@@ -11,6 +11,7 @@ shared = { path = "../shared" }
 spirv-std = { workspace = true }
 
 rtx-prim = { path = "../rtx-prim" }
+rtx-spectrum = { path = "../rtx-spectrum" }
 rtx-mat = { path = "../rtx-mat" }
 rtx-obj = { path = "../rtx-obj" }
 rtx-tex = { path = "../rtx-tex" }

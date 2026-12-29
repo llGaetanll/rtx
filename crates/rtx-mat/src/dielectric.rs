@@ -1,10 +1,11 @@
 use bytemuck::Pod;
 use bytemuck::Zeroable;
-use rtx_prim::Color;
 use rtx_prim::F;
 use rtx_prim::RandState;
 use rtx_prim::Ray;
 use rtx_prim::rand;
+use rtx_spectrum::Spectrum;
+use rtx_spectrum::Wavelengths;
 use rtx_tex::TextureTable;
 #[cfg(target_arch = "spirv")]
 use spirv_std::num_traits::Float;
@@ -12,23 +13,23 @@ use spirv_std::num_traits::Float;
 use crate::HitRecord;
 use crate::Material;
 
+const REFERENCE: F = 0.5876;
+
 /// A clear material, such as glass, that reflects or refracts without tinting.
-#[derive(Clone, Copy, Pod, Zeroable)]
+#[derive(Clone, Copy, Default, Pod, Zeroable)]
 #[repr(C)]
 pub struct Dielectric {
-    /// Index of refraction, relative to the surrounding medium.
     r: F,
-}
-
-impl Default for Dielectric {
-    fn default() -> Self {
-        Self { r: 1.0 }
-    }
+    dispersion: F,
 }
 
 impl Dielectric {
-    pub fn new(r: F) -> Self {
-        Self { r }
+    pub const fn new(r: F, dispersion: F) -> Self {
+        Self { r, dispersion }
+    }
+
+    fn index_at(&self, micrometers: F) -> F {
+        self.r + self.dispersion * (1. / (micrometers * micrometers) - 1. / (REFERENCE * REFERENCE))
     }
 
     /// Schlick's approximation of the reflectance at an angle with cosine `cos`.
@@ -49,12 +50,21 @@ impl Material for Dielectric {
         &self,
         state: &mut RandState,
         _tex_table: &TextureTable<'_>,
+        wavelengths: &mut Wavelengths,
         incoming: &Ray,
         hit: &HitRecord,
         scattered: &mut Ray,
-        attenuation: &mut Color,
+        attenuation: &mut Spectrum,
     ) -> bool {
-        let r = if hit.front_face { 1.0 / self.r } else { self.r };
+        *attenuation = Spectrum::ONE;
+
+        let index = if self.dispersion > 0. {
+            *attenuation = wavelengths.isolate();
+            self.index_at(wavelengths.primary())
+        } else {
+            self.r
+        };
+        let r = if hit.front_face { 1.0 / index } else { index };
 
         let unit_dir = incoming.dir().normalize();
 
@@ -70,7 +80,6 @@ impl Material for Dielectric {
         };
 
         *scattered = Ray::new(hit.p, dir, incoming.time());
-        *attenuation = Color::new(1., 1., 1.);
 
         true
     }

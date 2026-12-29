@@ -1,8 +1,7 @@
-use rtx_prim::Color;
-use rtx_prim::F;
-use rtx_prim::Point3;
 use rtx_prim::RandState;
 use rtx_prim::Ray;
+use rtx_spectrum::Spectrum;
+use rtx_spectrum::Wavelengths;
 use rtx_tex::TextureTable;
 
 use crate::HitRecord;
@@ -11,14 +10,16 @@ use crate::HitRecord;
 pub trait Material {
     /// Whether the incoming ray bounces. When it does, `scattered` is the outgoing ray
     /// and `attenuation` the fraction of light each channel keeps.
+    #[allow(clippy::too_many_arguments)]
     fn scatter(
         &self,
         _state: &mut RandState,
         _tex_table: &TextureTable<'_>,
+        _wavelengths: &mut Wavelengths,
         _incoming: &Ray,
         _rec: &HitRecord,
         _scattered: &mut Ray,
-        _attenuation: &mut Color,
+        _attenuation: &mut Spectrum,
     ) -> bool {
         false
     }
@@ -34,11 +35,9 @@ pub trait Material {
         &self,
         _state: &mut RandState,
         _tex_table: &TextureTable<'_>,
+        _wavelengths: &Wavelengths,
         _rec: &HitRecord,
-        _u: F,
-        _v: F,
-        _point: Point3,
-    ) -> Color {
-        Color::new(0., 0., 0.)
+    ) -> Spectrum {
+        Spectrum::ZERO
     }
 }

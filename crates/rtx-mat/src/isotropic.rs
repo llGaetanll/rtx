@@ -1,11 +1,12 @@
 use bytemuck::Pod;
 use bytemuck::Zeroable;
-use rtx_prim::Color;
 use rtx_prim::F;
 use rtx_prim::RandState;
 use rtx_prim::Ray;
 use rtx_prim::Vec3;
 use rtx_prim::Vec3Ext;
+use rtx_spectrum::Spectrum;
+use rtx_spectrum::Wavelengths;
 use rtx_tex::Texture;
 use rtx_tex::TextureInfo;
 use rtx_tex::TextureTable;
@@ -42,13 +43,14 @@ impl Material for Isotropic {
         &self,
         state: &mut RandState,
         tex_table: &TextureTable<'_>,
+        wavelengths: &mut Wavelengths,
         incoming: &Ray,
         hit: &HitRecord,
         scattered: &mut Ray,
-        attenuation: &mut Color,
+        attenuation: &mut Spectrum,
     ) -> bool {
         *scattered = Ray::new(hit.p, Vec3::rand_unit(state), incoming.time());
-        *attenuation = tex_table.value(self.tex, hit.u, hit.v, hit.p);
+        *attenuation = tex_table.value(self.tex, wavelengths.micrometers, hit.u, hit.v, hit.p);
 
         true
     }

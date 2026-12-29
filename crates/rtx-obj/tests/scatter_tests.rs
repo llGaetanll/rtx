@@ -14,6 +14,10 @@ use rtx_prim::Range;
 use rtx_prim::Ray;
 use rtx_prim::Vec3;
 use rtx_prim::rand;
+use rtx_spectrum::Curve;
+use rtx_spectrum::ScaledCurve;
+use rtx_spectrum::Spectrum;
+use rtx_spectrum::Wavelengths;
 use rtx_tex::SolidTexture;
 use rtx_tex::TextureInfo;
 use rtx_tex::TextureTable;
@@ -28,6 +32,14 @@ fn hit_instance(instance: &Instance, ray: &Ray) -> Option<HitRecord> {
     Scene::new(&instances, &nodes)
         .hit(&mut 1, ray, &mut t_range, &mut rec)
         .then_some(rec)
+}
+
+fn light() -> Wavelengths {
+    Wavelengths {
+        micrometers: Spectrum::new(0.45, 0.52, 0.58, 0.65),
+        index: 0,
+        single: false,
+    }
 }
 
 fn approx_eq(a: Vec3, b: Vec3, epsilon: f32) -> bool {
@@ -60,16 +72,19 @@ fn test_metal_reflection_45_degrees() {
         rec.norm
     );
 
-    let metal = Metal::new(Color::new(1.0, 1.0, 1.0), 0.0);
-    let solids = [SolidTexture::from_color(Color::new(0.5, 0.5, 0.5))];
+    let metal = Metal::new(Curve::fit(Color::ONE), 0.0);
+    let solids = [SolidTexture::new(ScaledCurve::reflectance(Color::splat(
+        0.5,
+    )))];
     let tex_table = TextureTable { solids: &solids };
     let mut state = rand::init_state();
     let mut scattered = Ray::default();
-    let mut attenuation = Color::default();
+    let mut attenuation = Spectrum::default();
 
     let did_scatter = metal.scatter(
         &mut state,
         &tex_table,
+        &mut light(),
         &ray,
         &rec,
         &mut scattered,
@@ -111,16 +126,19 @@ fn test_metal_reflection_grazing_angle() {
         rec.norm
     );
 
-    let metal = Metal::new(Color::new(1.0, 1.0, 1.0), 0.0);
-    let solids = [SolidTexture::from_color(Color::new(0.5, 0.5, 0.5))];
+    let metal = Metal::new(Curve::fit(Color::ONE), 0.0);
+    let solids = [SolidTexture::new(ScaledCurve::reflectance(Color::splat(
+        0.5,
+    )))];
     let tex_table = TextureTable { solids: &solids };
     let mut state = rand::init_state();
     let mut scattered = Ray::default();
-    let mut attenuation = Color::default();
+    let mut attenuation = Spectrum::default();
 
     let did_scatter = metal.scatter(
         &mut state,
         &tex_table,
+        &mut light(),
         &ray,
         &rec,
         &mut scattered,
@@ -160,30 +178,34 @@ fn test_metal_fuzz_affects_direction() {
         rec.norm
     );
 
-    let metal_smooth = Metal::new(Color::new(1.0, 1.0, 1.0), 0.0);
-    let solids = [SolidTexture::from_color(Color::new(0.5, 0.5, 0.5))];
+    let metal_smooth = Metal::new(Curve::fit(Color::ONE), 0.0);
+    let solids = [SolidTexture::new(ScaledCurve::reflectance(Color::splat(
+        0.5,
+    )))];
     let tex_table = TextureTable { solids: &solids };
     let mut state1 = rand::init_state();
     let mut scattered1 = Ray::default();
-    let mut attenuation1 = Color::default();
+    let mut attenuation1 = Spectrum::default();
 
     metal_smooth.scatter(
         &mut state1,
         &tex_table,
+        &mut light(),
         &ray,
         &rec,
         &mut scattered1,
         &mut attenuation1,
     );
 
-    let metal_fuzzy = Metal::new(Color::new(1.0, 1.0, 1.0), 0.5);
+    let metal_fuzzy = Metal::new(Curve::fit(Color::ONE), 0.5);
     let mut state2 = rand::init_state();
     let mut scattered2 = Ray::default();
-    let mut attenuation2 = Color::default();
+    let mut attenuation2 = Spectrum::default();
 
     metal_fuzzy.scatter(
         &mut state2,
         &tex_table,
+        &mut light(),
         &ray,
         &rec,
         &mut scattered2,
@@ -236,16 +258,19 @@ fn test_dielectric_refraction_entering_glass() {
         rec.norm
     );
 
-    let glass = Dielectric::new(1.5);
-    let solids = [SolidTexture::from_color(Color::new(0.5, 0.5, 0.5))];
+    let glass = Dielectric::new(1.5, 0.0);
+    let solids = [SolidTexture::new(ScaledCurve::reflectance(Color::splat(
+        0.5,
+    )))];
     let tex_table = TextureTable { solids: &solids };
     let mut state = 12345u32;
     let mut scattered = Ray::default();
-    let mut attenuation = Color::default();
+    let mut attenuation = Spectrum::default();
 
     let did_scatter = glass.scatter(
         &mut state,
         &tex_table,
+        &mut light(),
         &ray,
         &rec,
         &mut scattered,
@@ -292,16 +317,19 @@ fn test_dielectric_refraction_exiting_glass() {
         rec.norm
     );
 
-    let glass = Dielectric::new(1.5);
-    let solids = [SolidTexture::from_color(Color::new(0.5, 0.5, 0.5))];
+    let glass = Dielectric::new(1.5, 0.0);
+    let solids = [SolidTexture::new(ScaledCurve::reflectance(Color::splat(
+        0.5,
+    )))];
     let tex_table = TextureTable { solids: &solids };
     let mut state = 12345u32;
     let mut scattered = Ray::default();
-    let mut attenuation = Color::default();
+    let mut attenuation = Spectrum::default();
 
     let did_scatter = glass.scatter(
         &mut state,
         &tex_table,
+        &mut light(),
         &ray,
         &rec,
         &mut scattered,
@@ -345,16 +373,19 @@ fn test_dielectric_total_internal_reflection() {
         rec.norm
     );
 
-    let glass = Dielectric::new(1.5);
-    let solids = [SolidTexture::from_color(Color::new(0.5, 0.5, 0.5))];
+    let glass = Dielectric::new(1.5, 0.0);
+    let solids = [SolidTexture::new(ScaledCurve::reflectance(Color::splat(
+        0.5,
+    )))];
     let tex_table = TextureTable { solids: &solids };
     let mut state = 12345u32;
     let mut scattered = Ray::default();
-    let mut attenuation = Color::default();
+    let mut attenuation = Spectrum::default();
 
     glass.scatter(
         &mut state,
         &tex_table,
+        &mut light(),
         &ray,
         &rec,
         &mut scattered,
@@ -392,16 +423,19 @@ fn test_dielectric_normal_incidence() {
         rec.norm
     );
 
-    let glass = Dielectric::new(1.5);
-    let solids = [SolidTexture::from_color(Color::new(0.5, 0.5, 0.5))];
+    let glass = Dielectric::new(1.5, 0.0);
+    let solids = [SolidTexture::new(ScaledCurve::reflectance(Color::splat(
+        0.5,
+    )))];
     let tex_table = TextureTable { solids: &solids };
     let mut state = 12345u32;
     let mut scattered = Ray::default();
-    let mut attenuation = Color::default();
+    let mut attenuation = Spectrum::default();
 
     glass.scatter(
         &mut state,
         &tex_table,
+        &mut light(),
         &ray,
         &rec,
         &mut scattered,
@@ -440,15 +474,18 @@ fn test_lambertian_scatters_in_hemisphere() {
     );
 
     let lambertian = Lambertian::from_texture(TextureInfo::solid(0));
-    let solids = [SolidTexture::from_color(Color::new(0.5, 0.5, 0.5))];
+    let solids = [SolidTexture::new(ScaledCurve::reflectance(Color::splat(
+        0.5,
+    )))];
     let tex_table = TextureTable { solids: &solids };
     let mut state = rand::init_state();
     let mut scattered = Ray::default();
-    let mut attenuation = Color::default();
+    let mut attenuation = Spectrum::default();
 
     lambertian.scatter(
         &mut state,
         &tex_table,
+        &mut light(),
         &ray,
         &rec,
         &mut scattered,
@@ -472,16 +509,19 @@ fn test_lambertian_deterministic_with_seed() {
     let rec = hit_instance(&instance, &ray).expect("Ray should hit sphere");
 
     let lambertian = Lambertian::from_texture(TextureInfo::solid(0));
-    let solids = [SolidTexture::from_color(Color::new(0.5, 0.5, 0.5))];
+    let solids = [SolidTexture::new(ScaledCurve::reflectance(Color::splat(
+        0.5,
+    )))];
     let tex_table = TextureTable { solids: &solids };
 
     let mut state1 = 42u32;
     let mut scattered1 = Ray::default();
-    let mut attenuation1 = Color::default();
+    let mut attenuation1 = Spectrum::default();
 
     lambertian.scatter(
         &mut state1,
         &tex_table,
+        &mut light(),
         &ray,
         &rec,
         &mut scattered1,
@@ -490,11 +530,12 @@ fn test_lambertian_deterministic_with_seed() {
 
     let mut state2 = 42u32;
     let mut scattered2 = Ray::default();
-    let mut attenuation2 = Color::default();
+    let mut attenuation2 = Spectrum::default();
 
     lambertian.scatter(
         &mut state2,
         &tex_table,
+        &mut light(),
         &ray,
         &rec,
         &mut scattered2,
@@ -543,15 +584,18 @@ fn test_lambertian_grazing_angle() {
     );
 
     let lambertian = Lambertian::from_texture(TextureInfo::solid(0));
-    let solids = [SolidTexture::from_color(Color::new(0.5, 0.5, 0.5))];
+    let solids = [SolidTexture::new(ScaledCurve::reflectance(Color::splat(
+        0.5,
+    )))];
     let tex_table = TextureTable { solids: &solids };
     let mut state = rand::init_state();
     let mut scattered = Ray::default();
-    let mut attenuation = Color::default();
+    let mut attenuation = Spectrum::default();
 
     lambertian.scatter(
         &mut state,
         &tex_table,
+        &mut light(),
         &ray,
         &rec,
         &mut scattered,
@@ -641,4 +685,54 @@ fn test_ray_from_inside_sphere() {
         expected_norm,
         rec.norm
     );
+}
+
+#[test]
+fn dispersion_bends_blue_more_than_red() {
+    let flint = Dielectric::new(1.728, 0.0134);
+    let ray = Ray::new(Vec3::new(-1.0, 0.0, 1.0), Vec3::new(1.0, 0.0, -1.0), 0.0);
+    let rec = HitRecord {
+        norm: Vec3::Z,
+        front_face: true,
+        ..Default::default()
+    };
+    let tex_table = TextureTable { solids: &[] };
+
+    let bend = |micrometers: f32| {
+        let mut wavelengths = light();
+        wavelengths.micrometers.x = micrometers;
+
+        (1..100)
+            .find_map(|seed| {
+                let mut state = seed * 7919;
+                let mut scattered = Ray::default();
+                let mut attenuation = Spectrum::default();
+                flint.scatter(
+                    &mut state,
+                    &tex_table,
+                    &mut wavelengths,
+                    &ray,
+                    &rec,
+                    &mut scattered,
+                    &mut attenuation,
+                );
+
+                (scattered.dir().z < 0.0).then(|| scattered.dir().normalize().x)
+            })
+            .expect("every ray was reflected")
+    };
+
+    let index = |micrometers: f32| FRAC_1_SQRT_2 / bend(micrometers);
+
+    assert!((index(0.5876) - 1.728).abs() < 1e-3);
+    assert!(index(0.45) > index(0.5876) + 0.02);
+    assert!(index(0.65) < index(0.5876) - 0.005);
+}
+
+#[test]
+fn a_path_is_split_only_once() {
+    let mut wavelengths = light();
+
+    assert_eq!(wavelengths.isolate(), Spectrum::new(4.0, 0.0, 0.0, 0.0));
+    assert_eq!(wavelengths.isolate(), Spectrum::ONE);
 }

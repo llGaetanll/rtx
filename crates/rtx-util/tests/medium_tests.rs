@@ -20,6 +20,8 @@ use rtx_prim::Range;
 use rtx_prim::Ray;
 use rtx_prim::Vec3;
 use rtx_prim::rand;
+use rtx_spectrum::Observer;
+use rtx_spectrum::ScaledCurve;
 use rtx_tex::SolidTexture;
 use rtx_tex::TextureInfo;
 use rtx_tex::TextureTable;
@@ -46,8 +48,8 @@ impl Smoke {
             isotropics: vec![Isotropic::new(TextureInfo::solid(0), DENSITY)],
             diffuse_lights: vec![DiffuseLight::from_texture(TextureInfo::solid(1))],
             solids: vec![
-                SolidTexture::from_color(albedo),
-                SolidTexture::rgb(6., 5., 4.),
+                SolidTexture::new(ScaledCurve::reflectance(albedo)),
+                SolidTexture::new(ScaledCurve::emission(Color::new(6., 5., 4.))),
             ],
         }
     }
@@ -73,7 +75,7 @@ impl Smoke {
             max_ray_bounce: bounces,
             img_width: 10,
             img_height: 10,
-            background,
+            background: ScaledCurve::emission(background),
         });
         let materials = MaterialTable {
             isotropics: &self.isotropics,
@@ -91,6 +93,9 @@ impl Smoke {
                 &mut state,
                 &materials,
                 &textures,
+                &Observer {
+                    wavelengths: rtx_spectrum::wavelengths(),
+                },
                 through(),
                 &self.world(),
                 &Lights::new(lights),

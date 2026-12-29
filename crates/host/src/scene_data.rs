@@ -19,6 +19,8 @@ use rtx_prim::Color;
 use rtx_prim::Mat4;
 use rtx_prim::Point3;
 use rtx_prim::Vec3;
+use rtx_spectrum::Curve;
+use rtx_spectrum::ScaledCurve;
 use rtx_tex::SolidTexture;
 use rtx_tex::TextureInfo;
 use serde::Deserialize;
@@ -28,8 +30,8 @@ use crate::stl;
 /// The parts of a scene the shader reads as push constants.
 #[derive(Clone, Copy, Default)]
 pub struct SceneInfo {
-    /// Color seen by a ray that escapes the scene.
-    pub background: [f32; 3],
+    /// Light seen by a ray that escapes the scene.
+    pub background: ScaledCurve,
 
     /// Number of lights in the scene.
     pub light_count: u32,
@@ -38,8 +40,8 @@ pub struct SceneInfo {
 /// A scene in the form it is uploaded to the GPU.
 #[derive(Default)]
 pub struct SceneData {
-    /// Color seen by a ray that escapes the scene.
-    pub background: [f32; 3],
+    /// Light seen by a ray that escapes the scene.
+    pub background: ScaledCurve,
     pub instances: Vec<Instance>,
     pub lambertians: Vec<Lambertian>,
     pub metals: Vec<Metal>,
@@ -65,14 +67,14 @@ impl SceneData {
     }
 
     /// Add a solid color texture and return its index.
-    fn solid(&mut self, color: Color) -> u32 {
-        self.solids.push(SolidTexture::from_color(color));
+    fn solid(&mut self, curve: ScaledCurve) -> u32 {
+        self.solids.push(SolidTexture::new(curve));
         (self.solids.len() - 1) as u32
     }
 
     /// Add a matte material of a solid color.
     fn lambertian(&mut self, color: Color) -> MaterialInfo {
-        let tex = self.solid(color);
+        let tex = self.solid(ScaledCurve::reflectance(color));
         self.lambertians
             .push(Lambertian::from_texture(TextureInfo::solid(tex)));
 
@@ -81,14 +83,13 @@ impl SceneData {
 
     /// Add a metal material.
     fn metal(&mut self, albedo: Color, fuzz: f32) -> MaterialInfo {
-        self.metals.push(Metal::new(albedo, fuzz));
+        self.metals.push(Metal::new(Curve::fit(albedo), fuzz));
 
         MaterialInfo::metal((self.metals.len() - 1) as u32)
     }
 
-    /// Add a dielectric material with index of refraction `ior`.
-    fn dielectric(&mut self, ior: f32) -> MaterialInfo {
-        self.dielectrics.push(Dielectric::new(ior));
+    fn dielectric(&mut self, ior: f32, dispersion: f32) -> MaterialInfo {
+        self.dielectrics.push(Dielectric::new(ior, dispersion));
 
         MaterialInfo::dielectric((self.dielectrics.len() - 1) as u32)
     }
@@ -118,7 +119,7 @@ impl SceneData {
 
     /// Add an emitting material of a solid color.
     fn diffuse_light(&mut self, color: Color) -> MaterialInfo {
-        let tex = self.solid(color);
+        let tex = self.solid(ScaledCurve::emission(color));
         self.diffuse_lights
             .push(DiffuseLight::from_texture(TextureInfo::solid(tex)));
 
@@ -126,7 +127,7 @@ impl SceneData {
     }
 
     fn isotropic(&mut self, color: Color, density: f32) -> MaterialInfo {
-        let tex = self.solid(color);
+        let tex = self.solid(ScaledCurve::reflectance(color));
         self.isotropics
             .push(Isotropic::new(TextureInfo::solid(tex), density));
 
@@ -150,11 +151,25 @@ struct SceneFile {
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 enum MaterialDef {
-    Lambertian { color: [f32; 3] },
-    Metal { color: [f32; 3], fuzz: f32 },
-    Dielectric { ior: f32 },
-    DiffuseLight { color: [f32; 3] },
-    Isotropic { color: [f32; 3], density: f32 },
+    Lambertian {
+        color: [f32; 3],
+    },
+    Metal {
+        color: [f32; 3],
+        fuzz: f32,
+    },
+    Dielectric {
+        ior: f32,
+        #[serde(default)]
+        dispersion: f32,
+    },
+    DiffuseLight {
+        color: [f32; 3],
+    },
+    Isotropic {
+        color: [f32; 3],
+        density: f32,
+    },
 }
 
 /// An object as written in a scene file. The optional `name` is only used in error
@@ -310,7 +325,7 @@ pub fn toml_stems(dir: &str) -> Result<Vec<String>, Box<dyn Error>> {
 /// an emissive sphere or a scene with no objects.
 fn build(file: &SceneFile, dir: &Path) -> Result<SceneData, Box<dyn Error>> {
     let mut scene = SceneData {
-        background: file.background,
+        background: ScaledCurve::emission(color(file.background)),
         ..Default::default()
     };
 
@@ -319,7 +334,12 @@ fn build(file: &SceneFile, dir: &Path) -> Result<SceneData, Box<dyn Error>> {
         let info = match *def {
             MaterialDef::Lambertian { color: c } => scene.lambertian(color(c)),
             MaterialDef::Metal { color: c, fuzz } => scene.metal(color(c), fuzz),
-            MaterialDef::Dielectric { ior } => scene.dielectric(ior),
+            MaterialDef::Dielectric { ior, dispersion } => {
+                if dispersion < 0.0 {
+                    return Err(format!("material \"{name}\" has a negative dispersion").into());
+                }
+                scene.dielectric(ior, dispersion)
+            }
             MaterialDef::DiffuseLight { color: c } => scene.diffuse_light(color(c)),
             MaterialDef::Isotropic { color: c, density } => {
                 if density <= 0.0 {

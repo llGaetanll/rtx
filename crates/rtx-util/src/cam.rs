@@ -14,6 +14,10 @@ use rtx_prim::Ray;
 use rtx_prim::Vec3;
 use rtx_prim::Vec3Ext;
 use rtx_prim::rand;
+use rtx_spectrum::Observer;
+use rtx_spectrum::ScaledCurve;
+use rtx_spectrum::Spectrum;
+use rtx_spectrum::Wavelengths;
 use rtx_tex::TextureTable;
 #[cfg(target_arch = "spirv")]
 use spirv_std::num_traits::Float;
@@ -103,7 +107,7 @@ pub struct CameraParams {
     pub img_height: usize,
 
     /// Color seen by a ray that escapes the scene.
-    pub background: Color,
+    pub background: ScaledCurve,
 }
 
 /// A camera ready to trace the pixels of an image.
@@ -138,7 +142,7 @@ pub struct Camera {
     /// Vertical radius of the lens.
     defocus_disk_v: Vec3,
 
-    background: Color,
+    background: ScaledCurve,
 }
 
 impl Camera {
@@ -212,6 +216,7 @@ impl Camera {
         j: usize,
         mat_table: &MaterialTable<'_>,
         tex_table: &TextureTable<'_>,
+        observer: &Observer<'_>,
         world: &Scene<'_>,
         lights: &Lights<'_>,
     ) -> Color {
@@ -219,7 +224,7 @@ impl Camera {
 
         for _ in 0..self.px_samples {
             let ray = self.get_ray(state, i, j);
-            color += self.ray_color(state, mat_table, tex_table, ray, world, lights, 0);
+            color += self.ray_color(state, mat_table, tex_table, observer, ray, world, lights, 0);
         }
 
         self.px_sample_scale * color
@@ -236,6 +241,7 @@ impl Camera {
         state: &mut RandState,
         mat_table: &MaterialTable<'_>,
         tex_table: &TextureTable<'_>,
+        observer: &Observer<'_>,
         mut ray: Ray,
         world: &Scene<'_>,
         lights: &Lights<'_>,
@@ -243,8 +249,9 @@ impl Camera {
     ) -> Color {
         let mut rec: HitRecord = Default::default();
 
-        let mut accumulated = Color::new(0., 0., 0.);
-        let mut throughput = Color::new(1., 1., 1.);
+        let mut wavelengths = observer.sample(state);
+        let mut accumulated = Spectrum::ZERO;
+        let mut throughput = Spectrum::ONE;
 
         let mut prev_specular = true;
         let mut prev_pdf_bsdf = 0.;
@@ -258,14 +265,14 @@ impl Camera {
             );
 
             if !world.hit(state, &ray, &mut range, &mut rec) {
-                accumulated += throughput * self.background;
+                accumulated += throughput * self.background.at(wavelengths.micrometers);
                 break;
             }
 
             let dir = ray.dir();
             let dist = rec.t * dir.length();
 
-            let emission = mat_table.emitted(state, tex_table, &rec, rec.u, rec.v, rec.p);
+            let emission = mat_table.emitted(state, tex_table, &wavelengths, &rec);
             let weight = if prev_specular {
                 1.
             } else {
@@ -281,6 +288,7 @@ impl Camera {
             if !mat_table.scatter(
                 state,
                 tex_table,
+                &mut wavelengths,
                 &ray,
                 &rec,
                 &mut scattered,
@@ -297,6 +305,7 @@ impl Camera {
                         state,
                         mat_table,
                         tex_table,
+                        &wavelengths,
                         world,
                         lights,
                         &rec,
@@ -330,7 +339,7 @@ impl Camera {
             depth += 1;
         }
 
-        accumulated
+        observer.color(&wavelengths, accumulated)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -338,22 +347,23 @@ impl Camera {
         state: &mut RandState,
         mat_table: &MaterialTable<'_>,
         tex_table: &TextureTable<'_>,
+        wavelengths: &Wavelengths,
         world: &Scene<'_>,
         lights: &Lights<'_>,
         rec: &HitRecord,
-        albedo: Color,
+        albedo: Spectrum,
         time: F,
         came_from: F,
-    ) -> Color {
+    ) -> Spectrum {
         let sample = lights.sample(state, rec.p);
 
         if sample.pdf <= 0. {
-            return Color::ZERO;
+            return Spectrum::ZERO;
         }
 
         let pdf_bsdf = scatter_pdf(rec, sample.dir);
         if pdf_bsdf <= 0. {
-            return Color::ZERO;
+            return Spectrum::ZERO;
         }
 
         let shadow = Ray::new(rec.p, sample.dir, time);
@@ -362,24 +372,19 @@ impl Camera {
             sample.dist * SHADOW_REACH,
         );
         if world.occluded(state, &shadow, &range) {
-            return Color::ZERO;
+            return Spectrum::ZERO;
         }
 
         let mut light_rec = HitRecord {
             mat: lights.lights[sample.index].material(),
             front_face: true,
+            u: sample.u,
+            v: sample.v,
             ..Default::default()
         };
         light_rec.p = rec.p + sample.dir * sample.dist;
 
-        let emitted = mat_table.emitted(
-            state,
-            tex_table,
-            &light_rec,
-            sample.u,
-            sample.v,
-            light_rec.p,
-        );
+        let emitted = mat_table.emitted(state, tex_table, wavelengths, &light_rec);
 
         let weight = power_heuristic(sample.pdf, pdf_bsdf);
 

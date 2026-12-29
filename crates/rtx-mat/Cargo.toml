@@ -8,6 +8,7 @@ bytemuck = { workspace = true }
 spirv-std = { workspace = true }
 
 rtx-prim = { path = "../rtx-prim" }
+rtx-spectrum = { path = "../rtx-spectrum" }
 rtx-tex = { path = "../rtx-tex" }
 
 [lints]

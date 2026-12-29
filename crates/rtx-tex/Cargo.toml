@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 bytemuck = { workspace = true }
 rtx-prim = { path = "../rtx-prim" }
+rtx-spectrum = { path = "../rtx-spectrum" }
 
 [lints]
 workspace = true

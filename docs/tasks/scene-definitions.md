@@ -101,9 +101,16 @@ on an object is documentation; nothing looks it up.
 |------|--------|
 | `lambertian` | `color` |
 | `metal` | `color`, `fuzz` (0.0-1.0) |
-| `dielectric` | `ior` |
+| `dielectric` | `ior`, optional `dispersion` |
 | `diffuse_light` | `color`, values above 1.0 make it a light rather than a bright surface |
 | `isotropic` | `color`, `density`: smoke or fog filling a `sphere` or `cube` |
+
+Colors are written as linear RGB and turned into spectra when the scene loads.
+
+`dispersion` splits light by wavelength. It is the Cauchy B coefficient in square
+micrometers, which glass tables list, with `ior` the index for yellow light at
+587.6 nm: about 0.0042 for ordinary crown glass and 0.0134 for dense flint. Zero,
+the default, bends every color alike.
 
 ### Objects
 

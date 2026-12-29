@@ -1,9 +1,8 @@
 use bytemuck::Pod;
 use bytemuck::Zeroable;
-use rtx_prim::Color;
-use rtx_prim::F;
-use rtx_prim::Point3;
 use rtx_prim::RandState;
+use rtx_spectrum::Spectrum;
+use rtx_spectrum::Wavelengths;
 use rtx_tex::Texture;
 use rtx_tex::TextureInfo;
 use rtx_tex::TextureTable;
@@ -22,10 +21,6 @@ impl DiffuseLight {
     pub fn from_texture(tex: TextureInfo) -> Self {
         Self { tex }
     }
-
-    fn emitted_impl(&self, tex_table: &TextureTable<'_>, u: F, v: F, point: Point3) -> Color {
-        tex_table.value(self.tex, u, v, point)
-    }
 }
 
 impl Material for DiffuseLight {
@@ -33,15 +28,13 @@ impl Material for DiffuseLight {
         &self,
         _state: &mut RandState,
         tex_table: &TextureTable<'_>,
+        wavelengths: &Wavelengths,
         rec: &crate::HitRecord,
-        u: F,
-        v: F,
-        point: Point3,
-    ) -> Color {
+    ) -> Spectrum {
         if !rec.front_face {
-            return Color::new(0., 0., 0.);
+            return Spectrum::ZERO;
         }
 
-        self.emitted_impl(tex_table, u, v, point)
+        tex_table.value(self.tex, wavelengths.micrometers, rec.u, rec.v, rec.p)
     }
 }

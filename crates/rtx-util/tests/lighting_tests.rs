@@ -14,11 +14,21 @@ use rtx_prim::Point3;
 use rtx_prim::RandState;
 use rtx_prim::Ray;
 use rtx_prim::Vec3;
+use rtx_spectrum::Curve;
+use rtx_spectrum::Observer;
+use rtx_spectrum::ScaledCurve;
+use rtx_spectrum::WAVELENGTH_COUNT;
 use rtx_tex::SolidTexture;
 use rtx_tex::TextureInfo;
 use rtx_tex::TextureTable;
 use rtx_util::Camera;
 use rtx_util::CameraParams;
+
+fn observer() -> Observer<'static> {
+    Observer {
+        wavelengths: rtx_spectrum::wavelengths(),
+    }
+}
 
 struct Fixture {
     instances: Vec<Instance>,
@@ -46,11 +56,11 @@ impl Fixture {
         let emitted = Color::new(7.0, 5.0, 3.0);
 
         let solids = vec![
-            SolidTexture::from_color(albedo),
-            SolidTexture::from_color(emitted),
+            SolidTexture::new(ScaledCurve::reflectance(albedo)),
+            SolidTexture::new(ScaledCurve::emission(emitted)),
         ];
         let lambertians = vec![Lambertian::from_texture(TextureInfo::solid(0))];
-        let metals = vec![Metal::new(albedo, 0.0)];
+        let metals = vec![Metal::new(Curve::fit(albedo), 0.0)];
         let diffuse_lights = vec![DiffuseLight::from_texture(TextureInfo::solid(1))];
 
         let floor_material = if specular_floor {
@@ -116,6 +126,20 @@ impl Fixture {
         )
     }
 
+    fn reflected(&self) -> Color {
+        let albedo = ScaledCurve::reflectance(self.albedo);
+        let emitted = ScaledCurve::emission(self.emitted);
+
+        (0..WAVELENGTH_COUNT)
+            .map(|i| {
+                let picked = observer().wavelengths_at(i);
+                let light = albedo.at(picked.micrometers) * emitted.at(picked.micrometers);
+                observer().color(&picked, light)
+            })
+            .sum::<Color>()
+            / WAVELENGTH_COUNT as f32
+    }
+
     fn direct_light_at(&self, p: Point3) -> Color {
         const STEPS: usize = 400;
 
@@ -123,7 +147,7 @@ impl Fixture {
         let light_norm = Vec3::new(0., -1., 0.);
         let cell = self.light_u.cross(self.light_v).length() / (STEPS * STEPS) as f32;
 
-        let mut total = Vec3::ZERO;
+        let mut total = 0.;
 
         for i in 0..STEPS {
             for j in 0..STEPS {
@@ -139,12 +163,12 @@ impl Fixture {
                 let cos_light = light_norm.dot(-dir);
 
                 if cos_surface > 0. && cos_light > 0. {
-                    total += self.emitted * (cos_surface * cos_light / dist_squared * cell);
+                    total += cos_surface * cos_light / dist_squared * cell;
                 }
             }
         }
 
-        self.albedo * total / core::f32::consts::PI
+        self.reflected() * total / core::f32::consts::PI
     }
 }
 
@@ -160,7 +184,7 @@ fn camera(max_ray_bounce: u32) -> Camera {
         max_ray_bounce,
         img_width: 100,
         img_height: 100,
-        background: Color::ZERO,
+        background: ScaledCurve::default(),
     })
 }
 
@@ -172,7 +196,16 @@ fn trace(fixture: &Fixture, ray: Ray, bounces: u32, samples: u32, seed: RandStat
     let mut total = Vec3::ZERO;
 
     for _ in 0..samples {
-        total += cam.ray_color(&mut state, &mat_table, &tex_table, ray, &world, &lights, 0);
+        total += cam.ray_color(
+            &mut state,
+            &mat_table,
+            &tex_table,
+            &observer(),
+            ray,
+            &world,
+            &lights,
+            0,
+        );
     }
 
     total / samples as f32
@@ -218,12 +251,12 @@ fn direct_lighting_matches_the_integral_for_a_large_close_light() {
 fn a_mirror_takes_the_light_it_reflects_whole() {
     let fixture = Fixture::new(20.0, 12.0, true);
 
-    let actual = trace(&fixture, down(), 1, 16, 0x1234);
-    let expected = fixture.emitted * fixture.albedo;
+    let actual = trace(&fixture, down(), 1, 100_000, 0x1234);
+    let expected = fixture.reflected();
 
     for c in 0..3 {
         assert!(
-            (actual[c] - expected[c]).abs() < expected[c] * 1e-4,
+            (actual[c] - expected[c]).abs() < expected[c] * 0.01,
             "channel {c}: mirror returned {}, panel emits {}",
             actual[c],
             expected[c]
@@ -270,6 +303,7 @@ fn a_scene_with_no_lights_is_untouched_by_the_light_sampling() {
             &mut state,
             &mat_table,
             &tex_table,
+            &observer(),
             down(),
             &world,
             &Lights::new(&none),

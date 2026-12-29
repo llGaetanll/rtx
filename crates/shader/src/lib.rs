@@ -12,9 +12,11 @@ use rtx_obj::Instance;
 use rtx_obj::Light;
 use rtx_obj::Lights;
 use rtx_obj::Scene;
-use rtx_prim::Color;
 use rtx_prim::KindSet;
 use rtx_prim::Vec3;
+use rtx_spectrum::Observer;
+use rtx_spectrum::ScaledCurve;
+use rtx_spectrum::Wavelength;
 use rtx_tex::SolidTexture;
 use rtx_tex::TextureTable;
 use rtx_util::CameraParams;
@@ -56,11 +58,7 @@ fn cam_params_from_constants(constants: &ShaderConstants) -> CameraParams {
         max_ray_bounce: constants.max_ray_bounce,
         img_width: constants.width as usize,
         img_height: constants.height as usize,
-        background: Color::new(
-            constants.background[0],
-            constants.background[1],
-            constants.background[2],
-        ),
+        background: ScaledCurve::from_array(constants.background),
     }
 }
 
@@ -104,6 +102,7 @@ pub fn trace_fs(
     #[spirv(descriptor_set = 0, binding = 6, storage_buffer)] lights: &[Light],
     #[spirv(descriptor_set = 0, binding = 7, storage_buffer)] bvh: &[BvhNode],
     #[spirv(descriptor_set = 0, binding = 8, storage_buffer)] isotropics: &[Isotropic],
+    #[spirv(descriptor_set = 0, binding = 9, storage_buffer)] wavelengths: &[Wavelength],
     output: &mut Vec4,
 ) {
     let cam = rtx_util::Camera::new(cam_params_from_constants(constants));
@@ -132,6 +131,7 @@ pub fn trace_fs(
         kinds: materials,
     };
     let tex_table = TextureTable { solids };
+    let observer = Observer { wavelengths };
 
     let x = frag_coord.x as u32 + constants.tile_x;
     let y = frag_coord.y as u32 + constants.tile_y;
@@ -141,7 +141,9 @@ pub fn trace_fs(
 
     let mut state = gen_state(x, y, constants.seed);
 
-    let color = cam.render(&mut state, i, j, &mat_table, &tex_table, &world, &lights);
+    let color = cam.render(
+        &mut state, i, j, &mat_table, &tex_table, &observer, &world, &lights,
+    );
 
     *output = vec4(color.x, color.y, color.z, 1.0);
 }
