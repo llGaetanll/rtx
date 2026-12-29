@@ -7,7 +7,6 @@ use crate::Range;
 use crate::Ray;
 use crate::Vec3;
 
-/// An Axis-Aligned Bounding Box defined using the slab method.
 #[derive(Clone, Default)]
 #[repr(C)]
 pub struct Aabb {
@@ -146,7 +145,6 @@ impl Aabb {
         axis
     }
 
-    /// Adjust the Aabb so that no side is narrower than some delta, padding if necessary
     const fn pad_to_minimums(&mut self) {
         const DELTA: F = 0.0001;
 

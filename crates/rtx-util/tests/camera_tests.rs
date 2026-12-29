@@ -3,17 +3,16 @@ use rtx_prim::Vec3;
 use rtx_util::Camera;
 use rtx_util::CameraParams;
 
-/// Demonstrates gimbal lock: looking straight down with vup=(0,1,0) produces NaN rays
 #[test]
 #[should_panic(expected = "Ray direction x is NaN")]
 fn test_camera_gimbal_lock_looking_down() {
     let cam_pos = Vec3::new(0.0, 10.0, 0.0);
-    let lookat = Vec3::new(0.0, 0.0, 0.0); // Looking straight down
+    let lookat = Vec3::new(0.0, 0.0, 0.0);
 
     let cam = Camera::new(CameraParams {
         lookfrom: cam_pos,
         lookat,
-        vup: Vec3::new(0., 1., 0.), // Parallel to view direction - causes gimbal lock
+        vup: Vec3::new(0., 1., 0.),
         fov_v: 40.0,
         defocus_angle: 0.0,
         focus_dist: 5.0,
@@ -35,17 +34,16 @@ fn test_camera_gimbal_lock_looking_down() {
     assert!(!ray.dir().z.is_nan(), "Ray direction z is NaN");
 }
 
-/// Demonstrates gimbal lock: looking straight up with vup=(0,1,0) produces NaN rays
 #[test]
 #[should_panic(expected = "Ray direction x is NaN")]
 fn test_camera_gimbal_lock_looking_up() {
     let cam_pos = Vec3::new(0.0, 0.0, 0.0);
-    let lookat = Vec3::new(0.0, 10.0, 0.0); // Looking straight up
+    let lookat = Vec3::new(0.0, 10.0, 0.0);
 
     let cam = Camera::new(CameraParams {
         lookfrom: cam_pos,
         lookat,
-        vup: Vec3::new(0., 1., 0.), // Parallel to view direction - causes gimbal lock
+        vup: Vec3::new(0., 1., 0.),
         fov_v: 40.0,
         defocus_angle: 0.0,
         focus_dist: 5.0,
@@ -67,16 +65,15 @@ fn test_camera_gimbal_lock_looking_up() {
     assert!(!ray.dir().z.is_nan(), "Ray direction z is NaN");
 }
 
-/// Fix for gimbal lock: use a different vup when looking down
 #[test]
 fn test_camera_looking_down_with_correct_vup() {
     let cam_pos = Vec3::new(0.0, 10.0, 0.0);
-    let lookat = Vec3::new(0.0, 0.0, 0.0); // Looking straight down
+    let lookat = Vec3::new(0.0, 0.0, 0.0);
 
     let cam = Camera::new(CameraParams {
         lookfrom: cam_pos,
         lookat,
-        vup: Vec3::new(0., 0., 1.), // Use Z-axis as up when looking down
+        vup: Vec3::new(0., 0., 1.),
         fov_v: 40.0,
         defocus_angle: 0.0,
         focus_dist: 5.0,
@@ -98,16 +95,15 @@ fn test_camera_looking_down_with_correct_vup() {
     assert!(!ray.dir().z.is_nan(), "Ray direction z is NaN");
 }
 
-/// Fix for gimbal lock: use a different vup when looking up
 #[test]
 fn test_camera_looking_up_with_correct_vup() {
     let cam_pos = Vec3::new(0.0, 0.0, 0.0);
-    let lookat = Vec3::new(0.0, 10.0, 0.0); // Looking straight up
+    let lookat = Vec3::new(0.0, 10.0, 0.0);
 
     let cam = Camera::new(CameraParams {
         lookfrom: cam_pos,
         lookat,
-        vup: Vec3::new(0., 0., -1.), // Use -Z-axis as up when looking up
+        vup: Vec3::new(0., 0., -1.),
         fov_v: 40.0,
         defocus_angle: 0.0,
         focus_dist: 5.0,

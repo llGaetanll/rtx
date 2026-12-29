@@ -1,6 +1,3 @@
-# Two diffuse spheres over a ground sphere. The cheapest scene, used as a floor
-# on benchmark cost.
-
 background = [0.7, 0.8, 1.0]
 
 [materials.ground]

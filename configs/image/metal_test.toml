@@ -1,5 +1,3 @@
-# Close enough that the reflection in the metal sphere is readable.
-
 type = "image"
 
 [camera]

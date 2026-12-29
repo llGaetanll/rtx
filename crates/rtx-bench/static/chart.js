@@ -1,4 +1,3 @@
-// Toggle line visibility
 document.querySelectorAll(".legend-item").forEach((item) => {
   item.addEventListener("click", () => {
     const lineId = item.getAttribute("data-line-id");
@@ -17,7 +16,6 @@ document.querySelectorAll(".legend-item").forEach((item) => {
   });
 });
 
-// Zoom and tick functionality
 (function () {
   const SVG_NS = "http://www.w3.org/2000/svg";
   const TARGET_TICKS = 5;
@@ -26,7 +24,7 @@ document.querySelectorAll(".legend-item").forEach((item) => {
   let startX, startY;
   let currentChartId = null;
   let selectionRect = null;
-  let plotBounds = null; // {x, y, width, height} for clamping selection
+  let plotBounds = null;
 
   function getMousePos(svg, evt) {
     const CTM = svg.getScreenCTM();
@@ -40,7 +38,6 @@ document.querySelectorAll(".legend-item").forEach((item) => {
     return Math.max(min, Math.min(max, value));
   }
 
-  // Compute nice tick positions for a given range
   function computeNiceTicks(min, max) {
     const range = max - min;
     if (range === 0) return [min];
@@ -61,7 +58,6 @@ document.querySelectorAll(".legend-item").forEach((item) => {
 
     const ticks = [];
     for (let t = niceStart; t <= niceEnd + 1e-10; t += step) {
-      // Only include ticks within the visible range
       if (t >= min - 1e-10) {
         ticks.push(t);
       }
@@ -69,7 +65,6 @@ document.querySelectorAll(".legend-item").forEach((item) => {
     return ticks;
   }
 
-  // Update tick marks and labels for a chart
   function updateTicks(chartId, minFrame, maxFrame, minTime, maxTime) {
     const ticksGroup = document.getElementById("ticks-" + chartId);
     if (!ticksGroup) return;
@@ -79,12 +74,10 @@ document.querySelectorAll(".legend-item").forEach((item) => {
     const plotWidth = parseFloat(ticksGroup.getAttribute("data-plot-width"));
     const plotHeight = parseFloat(ticksGroup.getAttribute("data-plot-height"));
 
-    // Clear existing ticks
     while (ticksGroup.firstChild) {
       ticksGroup.removeChild(ticksGroup.firstChild);
     }
 
-    // Y-axis ticks (time)
     const timeTicks = computeNiceTicks(minTime, maxTime);
     const timeRange = maxTime - minTime;
 
@@ -92,7 +85,6 @@ document.querySelectorAll(".legend-item").forEach((item) => {
       const y =
         plotY + plotHeight - ((tick - minTime) / timeRange) * plotHeight;
 
-      // Grid line
       const gridLine = document.createElementNS(SVG_NS, "line");
       gridLine.setAttribute("x1", plotX);
       gridLine.setAttribute("y1", y);
@@ -102,28 +94,24 @@ document.querySelectorAll(".legend-item").forEach((item) => {
       gridLine.setAttribute("stroke-width", "1");
       ticksGroup.appendChild(gridLine);
 
-      // Tick label - format nicely
       const label = document.createElementNS(SVG_NS, "text");
       label.setAttribute("x", plotX - 8);
       label.setAttribute("y", y + 4);
       label.setAttribute("font-family", "monospace");
       label.setAttribute("font-size", "11");
       label.setAttribute("text-anchor", "end");
-      // Format: use integers if possible, otherwise 1 decimal
       const labelText =
         tick === Math.floor(tick) ? tick.toString() : tick.toFixed(1);
       label.textContent = labelText;
       ticksGroup.appendChild(label);
     });
 
-    // X-axis ticks (frame numbers)
     const frameTicks = computeNiceTicks(minFrame, maxFrame);
     const frameRange = maxFrame - minFrame;
 
     frameTicks.forEach((tick) => {
       const x = plotX + ((tick - minFrame) / frameRange) * plotWidth;
 
-      // Vertical grid line
       const gridLine = document.createElementNS(SVG_NS, "line");
       gridLine.setAttribute("x1", x);
       gridLine.setAttribute("y1", plotY);
@@ -133,7 +121,6 @@ document.querySelectorAll(".legend-item").forEach((item) => {
       gridLine.setAttribute("stroke-width", "1");
       ticksGroup.appendChild(gridLine);
 
-      // Tick label below x-axis
       const label = document.createElementNS(SVG_NS, "text");
       label.setAttribute("class", "x-tick-label");
       label.setAttribute("x", x);
@@ -141,7 +128,6 @@ document.querySelectorAll(".legend-item").forEach((item) => {
       label.setAttribute("font-family", "monospace");
       label.setAttribute("font-size", "11");
       label.setAttribute("text-anchor", "middle");
-      // Frame numbers are always integers
       label.textContent = Math.round(tick).toString();
       ticksGroup.appendChild(label);
     });
@@ -163,13 +149,11 @@ document.querySelectorAll(".legend-item").forEach((item) => {
     const plotWidth = parseFloat(linesGroup.getAttribute("data-plot-width"));
     const plotHeight = parseFloat(linesGroup.getAttribute("data-plot-height"));
 
-    // Update stored zoom bounds
     linesGroup.setAttribute("data-min-frame", minFrame);
     linesGroup.setAttribute("data-max-frame", maxFrame);
     linesGroup.setAttribute("data-min-time", minTime);
     linesGroup.setAttribute("data-max-time", maxTime);
 
-    // Update each line
     linesGroup.querySelectorAll(".data-line").forEach((line) => {
       const dataPoints = JSON.parse(line.getAttribute("data-points"));
       const frameRange = maxFrame - minFrame;
@@ -189,10 +173,8 @@ document.querySelectorAll(".legend-item").forEach((item) => {
       line.setAttribute("points", points);
     });
 
-    // Update ticks
     updateTicks(chartId, minFrame, maxFrame, minTime, maxTime);
 
-    // Show/hide reset button
     const resetBtn = document.getElementById("reset-" + chartId);
     if (resetBtn) {
       resetBtn.setAttribute("visibility", isZoomed ? "visible" : "hidden");
@@ -203,7 +185,6 @@ document.querySelectorAll(".legend-item").forEach((item) => {
     const linesGroup = document.getElementById("lines-" + chartId);
     if (!linesGroup) return;
 
-    // Get original bounds from the data
     const lines = linesGroup.querySelectorAll(".data-line");
     let maxFrame = 0;
     let maxTime = 0;
@@ -218,7 +199,6 @@ document.querySelectorAll(".legend-item").forEach((item) => {
     updateChart(chartId, 0, maxFrame, 0, maxTime, false);
   }
 
-  // Initialize ticks on page load
   function initializeAllCharts() {
     document.querySelectorAll('[id^="lines-"]').forEach((linesGroup) => {
       const chartId = linesGroup.id.replace("lines-", "");
@@ -228,7 +208,6 @@ document.querySelectorAll(".legend-item").forEach((item) => {
     });
   }
 
-  // Reset button click handlers
   document.querySelectorAll(".reset-zoom").forEach((btn) => {
     btn.addEventListener("click", () => {
       const chartId = btn.getAttribute("data-chart-id");
@@ -236,7 +215,6 @@ document.querySelectorAll(".legend-item").forEach((item) => {
     });
   });
 
-  // Plot area mouse handlers
   document.querySelectorAll(".plot-area").forEach((plotArea) => {
     const chartId = plotArea.getAttribute("data-chart-id");
     const svg = plotArea.ownerSVGElement;
@@ -246,7 +224,6 @@ document.querySelectorAll(".legend-item").forEach((item) => {
       currentChartId = chartId;
       const pos = getMousePos(svg, evt);
 
-      // Store plot bounds for clamping
       const linesGroup = document.getElementById("lines-" + chartId);
       if (linesGroup) {
         plotBounds = {
@@ -257,7 +234,6 @@ document.querySelectorAll(".legend-item").forEach((item) => {
         };
       }
 
-      // Clamp start position to plot bounds
       startX = clamp(pos.x, plotBounds.x, plotBounds.x + plotBounds.width);
       startY = clamp(pos.y, plotBounds.y, plotBounds.y + plotBounds.height);
 
@@ -280,7 +256,6 @@ document.querySelectorAll(".legend-item").forEach((item) => {
     const svg = selectionRect.ownerSVGElement;
     const pos = getMousePos(svg, evt);
 
-    // Clamp current position to plot bounds
     const clampedX = clamp(
       pos.x,
       plotBounds.x,
@@ -316,7 +291,6 @@ document.querySelectorAll(".legend-item").forEach((item) => {
       const width = parseFloat(selectionRect.getAttribute("width"));
       const height = parseFloat(selectionRect.getAttribute("height"));
 
-      // Only zoom if selection is large enough
       if (width > 5 && height > 5) {
         const linesGroup = document.getElementById("lines-" + currentChartId);
         if (linesGroup) {
@@ -341,7 +315,6 @@ document.querySelectorAll(".legend-item").forEach((item) => {
             linesGroup.getAttribute("data-max-time"),
           );
 
-          // Convert pixel coords to data coords
           const frameRange = currentMaxFrame - currentMinFrame;
           const timeRange = currentMaxTime - currentMinTime;
 
@@ -349,7 +322,6 @@ document.querySelectorAll(".legend-item").forEach((item) => {
             currentMinFrame + ((x - plotX) / plotWidth) * frameRange;
           const newMaxFrame =
             currentMinFrame + ((x + width - plotX) / plotWidth) * frameRange;
-          // Y is inverted (top = high values)
           const newMaxTime =
             currentMaxTime - ((y - plotY) / plotHeight) * timeRange;
           const newMinTime =
@@ -372,10 +344,8 @@ document.querySelectorAll(".legend-item").forEach((item) => {
     plotBounds = null;
   });
 
-  // Initialize on load
   initializeAllCharts();
 
-  // Cursor line functionality
   document.querySelectorAll(".plot-area").forEach((plotArea) => {
     const chartId = plotArea.getAttribute("data-chart-id");
     const svg = plotArea.ownerSVGElement;
@@ -422,7 +392,6 @@ document.querySelectorAll(".legend-item").forEach((item) => {
     }
 
     plotArea.addEventListener("mousemove", (evt) => {
-      // Don't show cursor while dragging (zoom selection)
       if (isDragging) {
         hideCursor();
         return;
@@ -440,35 +409,28 @@ document.querySelectorAll(".legend-item").forEach((item) => {
       const minTime = parseFloat(linesGroup.getAttribute("data-min-time"));
       const maxTime = parseFloat(linesGroup.getAttribute("data-max-time"));
 
-      // Convert mouse x to frame number
       const frameRange = maxFrame - minFrame;
       const mouseFrame = minFrame + ((pos.x - plotX) / plotWidth) * frameRange;
 
-      // Snap to nearest integer frame
       const snappedFrame = Math.round(mouseFrame);
 
-      // Check if snapped frame is in visible range
       if (snappedFrame < minFrame || snappedFrame > maxFrame) {
         hideCursor();
         return;
       }
 
-      // Calculate x position for snapped frame
       const snappedX =
         plotX + ((snappedFrame - minFrame) / frameRange) * plotWidth;
 
-      // Hide x-axis tick labels and show cursor frame label
       hideXTickLabels();
       cursorFrameLabel.setAttribute("x", snappedX);
       cursorFrameLabel.textContent = snappedFrame.toString();
       cursorFrameLabel.setAttribute("visibility", "visible");
 
-      // Update cursor line position
       cursorLine.setAttribute("x1", snappedX);
       cursorLine.setAttribute("x2", snappedX);
       cursorLine.setAttribute("visibility", "visible");
 
-      // Clear existing markers and values
       while (cursorMarkers.firstChild) {
         cursorMarkers.removeChild(cursorMarkers.firstChild);
       }
@@ -476,18 +438,15 @@ document.querySelectorAll(".legend-item").forEach((item) => {
         cursorValues.removeChild(cursorValues.firstChild);
       }
 
-      // Collect intersection points on each visible line
       const timeRange = maxTime - minTime;
       const intersections = [];
 
       linesGroup.querySelectorAll(".data-line").forEach((line) => {
-        // Skip hidden lines
         if (line.style.display === "none") return;
 
         const dataPoints = JSON.parse(line.getAttribute("data-points"));
         const color = line.getAttribute("stroke");
 
-        // Find the data point for this frame
         const point = dataPoints.find((p) => p[0] === snappedFrame);
         if (!point) return;
 
@@ -497,7 +456,6 @@ document.querySelectorAll(".legend-item").forEach((item) => {
 
         intersections.push({ y, time, color });
 
-        // Create marker circle
         const marker = document.createElementNS(SVG_NS, "circle");
         marker.setAttribute("cx", snappedX);
         marker.setAttribute("cy", y);
@@ -508,14 +466,11 @@ document.querySelectorAll(".legend-item").forEach((item) => {
         cursorMarkers.appendChild(marker);
       });
 
-      // Sort intersections by y position (top to bottom)
       intersections.sort((a, b) => a.y - b.y);
 
-      // Render values as a list starting from the highest dot
       const lineHeight = 14;
       const startY = intersections.length > 0 ? intersections[0].y + 4 : plotY;
       intersections.forEach((intersection, i) => {
-        // Format: use integers if possible, otherwise 1 decimal
         const formatted =
           intersection.time === Math.floor(intersection.time)
             ? intersection.time.toString()
@@ -523,7 +478,6 @@ document.querySelectorAll(".legend-item").forEach((item) => {
         const x = snappedX + 8;
         const y = startY + i * lineHeight;
 
-        // Background stroke (renders first, behind the text)
         const textBg = document.createElementNS(SVG_NS, "text");
         textBg.setAttribute("x", x);
         textBg.setAttribute("y", y);
@@ -536,7 +490,6 @@ document.querySelectorAll(".legend-item").forEach((item) => {
         textBg.textContent = formatted;
         cursorValues.appendChild(textBg);
 
-        // Foreground text (renders on top)
         const valueText = document.createElementNS(SVG_NS, "text");
         valueText.setAttribute("x", x);
         valueText.setAttribute("y", y);

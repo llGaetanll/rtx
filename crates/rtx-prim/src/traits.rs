@@ -83,17 +83,14 @@ mod tests {
         for _ in 0..1000 {
             let p = Vec3::rand_unit_disk(&mut state);
 
-            // Check z is always 0
             assert_eq!(p.z, 0.0);
 
-            // Check point is within unit disk (radius <= 1)
             let r_squared = p.x * p.x + p.y * p.y;
             assert!(
                 r_squared <= 1.0,
                 "Point outside unit disk: r^2 = {r_squared}"
             );
 
-            // Check point is not at origin (would indicate bad sampling)
             assert!(r_squared > 0.0, "Point at origin");
         }
     }

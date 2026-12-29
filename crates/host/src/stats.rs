@@ -8,11 +8,9 @@ use rtx_bench::Percentiles;
 
 const BENCH_RESULTS_DIR: &str = "bench/results";
 
-/// Dim styling for rows whose commit git does not know about.
 const DIM: &str = "\x1b[2m";
 const RESET: &str = "\x1b[0m";
 
-/// One benchmark run, flattened for display.
 struct Row {
     sha: String,
     benchmark: String,
@@ -21,13 +19,10 @@ struct Row {
     bounces: String,
     frames: String,
     percentiles: Percentiles,
-    /// Position in git history, counting from the newest commit. `None` when the
-    /// commit is not in this repository's history.
     age: Option<usize>,
 }
 
 impl Row {
-    /// The columns in display order.
     fn cells(&self) -> [&str; 6] {
         [
             &self.sha,
@@ -48,9 +43,6 @@ impl Row {
 const TEXT_HEADERS: [&str; 6] = ["sha", "benchmark", "size", "spp", "bnc", "frames"];
 const TIME_HEADERS: [&str; 7] = ["min", "p1", "p25", "p50", "p75", "p99", "max"];
 
-/// Map every commit in this repository to its distance from the newest commit, so
-/// runs can be ordered by history rather than by when they happened to be run.
-/// Commits reachable from no ref, such as ones rebased away, are simply absent.
 fn commit_ages() -> HashMap<String, usize> {
     let output = Command::new("git")
         .args(["rev-list", "--topo-order", "--all"])
@@ -68,7 +60,6 @@ fn commit_ages() -> HashMap<String, usize> {
         .collect()
 }
 
-/// Results are stored under abbreviated SHAs, so compare on the same prefix.
 fn short_sha(sha: &str) -> String {
     sha.chars().take(7).collect()
 }
@@ -107,8 +98,6 @@ pub fn run_stats() -> Result<(), Box<dyn Error>> {
         return Err(format!("No benchmark data found in {BENCH_RESULTS_DIR}/").into());
     }
 
-    // Oldest commit first so the newest run is the last thing printed. Commits git
-    // cannot place have no position in that order, so they go above all of it.
     rows.sort_by(|a, b| match (a.age, b.age) {
         (Some(x), Some(y)) => y.cmp(&x).then_with(|| a.benchmark.cmp(&b.benchmark)),
         (None, None) => a
@@ -154,7 +143,6 @@ fn print_table(rows: &[Row]) {
 
     let mut header = String::new();
     for (i, label) in TEXT_HEADERS.iter().enumerate() {
-        // Text columns read better left aligned, numbers right aligned
         let aligned = if i == 0 || i == 1 || i == 2 {
             format!("{label:<width$}", width = text_widths[i])
         } else {

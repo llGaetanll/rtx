@@ -18,7 +18,6 @@ use rtx_tex::SolidTexture;
 use rtx_tex::TextureInfo;
 use rtx_tex::TextureTable;
 
-/// Helper to perform a hit test on an instance and return the hit record.
 fn hit_instance(instance: &Instance, ray: &Ray) -> Option<HitRecord> {
     let obj_ray = transform_ray_to_object(ray, &instance.inv_transform);
 
@@ -33,21 +32,14 @@ fn hit_instance(instance: &Instance, ray: &Ray) -> Option<HitRecord> {
     }
 }
 
-/// Helper to check if two vectors are approximately equal.
 fn approx_eq(a: Vec3, b: Vec3, epsilon: f32) -> bool {
     (a - b).length() < epsilon
 }
 
-// =============================================================================
-// Metal Tests
-// =============================================================================
-
 #[test]
 fn test_metal_reflection_45_degrees() {
-    // Ray coming in at 45 degrees, hitting sphere at front center
     let instance = Instance::sphere(Vec3::ZERO, 1.0, Default::default());
 
-    // Origin at (-1, 0, -2), aiming to hit front of sphere at (0, 0, -1)
     let ray_origin = Vec3::new(-1.0, 0.0, -2.0);
     let hit_point = Vec3::new(0.0, 0.0, -1.0);
     let ray_dir = (hit_point - ray_origin).normalize();
@@ -88,7 +80,6 @@ fn test_metal_reflection_45_degrees() {
 
     assert!(did_scatter, "Metal should scatter");
 
-    // Perfect reflection: incoming (0.707, 0, 0.707) off normal (0, 0, -1) -> (0.707, 0, -0.707)
     let reflected = scattered.dir().normalize();
     let expected = Vec3::new(FRAC_1_SQRT_2, 0.0, -FRAC_1_SQRT_2);
     assert!(
@@ -99,7 +90,6 @@ fn test_metal_reflection_45_degrees() {
 
 #[test]
 fn test_metal_reflection_grazing_angle() {
-    // Ray hitting sphere from the side
     let instance = Instance::sphere(Vec3::ZERO, 1.0, Default::default());
 
     let ray_origin = Vec3::new(-2.0, 0.0, 0.0);
@@ -141,7 +131,6 @@ fn test_metal_reflection_grazing_angle() {
 
     assert!(did_scatter, "Metal should scatter");
 
-    // Perfect reflection: incoming (1, 0, 0) off normal (-1, 0, 0) -> (-1, 0, 0)
     let reflected = scattered.dir().normalize();
     let expected = Vec3::new(-1.0, 0.0, 0.0);
     assert!(
@@ -173,7 +162,6 @@ fn test_metal_fuzz_affects_direction() {
         rec.norm
     );
 
-    // Scatter with fuzz = 0
     let metal_smooth = Metal::new(Color::new(1.0, 1.0, 1.0), 0.0);
     let solids = [SolidTexture::from_color(Color::new(0.5, 0.5, 0.5))];
     let tex_table = TextureTable { solids: &solids };
@@ -190,7 +178,6 @@ fn test_metal_fuzz_affects_direction() {
         &mut attenuation1,
     );
 
-    // Scatter with fuzz = 0.5
     let metal_fuzzy = Metal::new(Color::new(1.0, 1.0, 1.0), 0.5);
     let mut state2 = rand::init_state();
     let mut scattered2 = Ray::default();
@@ -208,14 +195,12 @@ fn test_metal_fuzz_affects_direction() {
     let dir1 = scattered1.dir().normalize();
     let dir2 = scattered2.dir().normalize();
 
-    // Smooth reflection should be exactly (0, 0, -1)
     let expected_smooth = Vec3::new(0.0, 0.0, -1.0);
     assert!(
         approx_eq(dir1, expected_smooth, 0.0001),
         "Smooth reflection: expected {expected_smooth:?}, got {dir1:?}"
     );
 
-    // Fuzzy reflection (deterministic with seed 42)
     let expected_fuzzy = Vec3::new(0.4912008, 0.008160583, -0.8710082);
     assert!(
         approx_eq(dir2, expected_fuzzy, 0.0001),
@@ -223,15 +208,10 @@ fn test_metal_fuzz_affects_direction() {
     );
 }
 
-// =============================================================================
-// Dielectric Tests
-// =============================================================================
-
 #[test]
 fn test_dielectric_refraction_entering_glass() {
     let instance = Instance::sphere(Vec3::ZERO, 1.0, Default::default());
 
-    // Ray coming at 45 degrees
     let ray_origin = Vec3::new(-1.0, 1.0, -2.0);
     let hit_point = Vec3::new(0.0, 0.0, -1.0);
     let ray_dir = (hit_point - ray_origin).normalize();
@@ -288,7 +268,6 @@ fn test_dielectric_refraction_entering_glass() {
 fn test_dielectric_refraction_exiting_glass() {
     let instance = Instance::sphere(Vec3::ZERO, 1.0, Default::default());
 
-    // Ray starting inside the sphere, going outward
     let ray_origin = Vec3::new(0.0, 0.0, 0.0);
     let ray_dir = Vec3::new(0.3, 0.0, 1.0).normalize();
     let ray = Ray::new(ray_origin, ray_dir, 0.0);
@@ -345,7 +324,6 @@ fn test_dielectric_refraction_exiting_glass() {
 fn test_dielectric_total_internal_reflection() {
     let instance = Instance::sphere(Vec3::ZERO, 1.0, Default::default());
 
-    // Start off-center inside the sphere, shoot sideways for steep angle
     let ray_origin = Vec3::new(0.0, 0.0, 0.5);
     let ray_dir = Vec3::new(1.0, 0.0, 0.0);
     let ray = Ray::new(ray_origin, ray_dir, 0.0);
@@ -385,7 +363,6 @@ fn test_dielectric_total_internal_reflection() {
         &mut attenuation,
     );
 
-    // At this angle, TIR should occur
     let reflected = scattered.dir().normalize();
     let expected = Vec3::new(0.947822, 0.0, -0.31880012);
     assert!(
@@ -433,7 +410,6 @@ fn test_dielectric_normal_incidence() {
         &mut attenuation,
     );
 
-    // At normal incidence, ray goes straight through
     let dir = scattered.dir().normalize();
     let expected = Vec3::new(0.0, 0.0, 1.0);
     assert!(
@@ -441,10 +417,6 @@ fn test_dielectric_normal_incidence() {
         "Normal incidence: expected {expected:?}, got {dir:?}"
     );
 }
-
-// =============================================================================
-// Lambertian Tests
-// =============================================================================
 
 #[test]
 fn test_lambertian_scatters_in_hemisphere() {
@@ -505,7 +477,6 @@ fn test_lambertian_deterministic_with_seed() {
     let solids = [SolidTexture::from_color(Color::new(0.5, 0.5, 0.5))];
     let tex_table = TextureTable { solids: &solids };
 
-    // First scatter with seed 42
     let mut state1 = 42u32;
     let mut scattered1 = Ray::default();
     let mut attenuation1 = Color::default();
@@ -519,7 +490,6 @@ fn test_lambertian_deterministic_with_seed() {
         &mut attenuation1,
     );
 
-    // Second scatter with same seed
     let mut state2 = 42u32;
     let mut scattered2 = Ray::default();
     let mut attenuation2 = Color::default();
@@ -536,13 +506,11 @@ fn test_lambertian_deterministic_with_seed() {
     let dir1 = scattered1.dir().normalize();
     let dir2 = scattered2.dir().normalize();
 
-    // Both should be identical
     assert!(
         approx_eq(dir1, dir2, 0.0001),
         "Same seed should produce same result: {dir1:?} vs {dir2:?}"
     );
 
-    // And should match expected value
     let expected = Vec3::new(0.81248367, 0.013498228, -0.5828276);
     assert!(
         approx_eq(dir1, expected, 0.0001),
@@ -554,7 +522,6 @@ fn test_lambertian_deterministic_with_seed() {
 fn test_lambertian_grazing_angle() {
     let instance = Instance::sphere(Vec3::ZERO, 1.0, Default::default());
 
-    // Ray hitting at grazing angle
     let ray_origin = Vec3::new(0.0, 0.0, -2.0);
     let hit_point = Vec3::new(0.99, 0.0, -0.141);
     let ray_dir = (hit_point - ray_origin).normalize();
@@ -601,13 +568,8 @@ fn test_lambertian_grazing_angle() {
     );
 }
 
-// =============================================================================
-// Edge Cases / Regression Tests
-// =============================================================================
-
 #[test]
 fn test_transformed_sphere_normals() {
-    // Sphere translated away from origin
     let instance = Instance::sphere(Vec3::new(5.0, 3.0, -10.0), 1.0, Default::default());
 
     let ray = Ray::new(Vec3::new(5.0, 3.0, -15.0), Vec3::new(0.0, 0.0, 1.0), 0.0);
@@ -632,7 +594,6 @@ fn test_transformed_sphere_normals() {
 
 #[test]
 fn test_scaled_sphere_hit_and_normals() {
-    // Sphere with radius 2
     let instance = Instance::sphere(Vec3::ZERO, 2.0, Default::default());
 
     let ray = Ray::new(Vec3::new(0.0, 0.0, -5.0), Vec3::new(0.0, 0.0, 1.0), 0.0);
@@ -669,7 +630,7 @@ fn test_ray_from_inside_sphere() {
     );
 
     let expected_p = Vec3::new(0.0, 0.0, 1.0);
-    let expected_norm = Vec3::new(0.0, 0.0, -1.0); // Flipped to face ray
+    let expected_norm = Vec3::new(0.0, 0.0, -1.0);
     assert!(
         approx_eq(rec.p, expected_p, 0.0001),
         "Hit point: expected {:?}, got {:?}",

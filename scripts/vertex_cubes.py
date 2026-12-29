@@ -1,41 +1,15 @@
 #!/usr/bin/env python3
-"""Generate scenes/vertex_cubes.toml and configs/image/vertex_cubes.toml.
-
-Seen down the (1, 1, 1) diagonal a cube is corner on and its silhouette is a
-regular hexagon. A neighbour is placed by stepping along one of the three
-visible faces' axes and back along the other two, which leaves GAP between the
-two facing faces; the three steps are permutations of each other, so neighbours
-sit 120 degrees apart around a cube.
-
-Taken literally that step also creeps towards the camera, so a field of them
-would drift forwards rather than share a plane. Each step is therefore flattened
-onto the plane through the origin normal to (1, 1, 1), which leaves the
-silhouettes where they are and puts every cube on one plane. Flattening eats
-part of the gap, so the step is sized to give GAP back once flattened.
-
-The camera is then tilted off that normal, so the plane is seen at an angle and
-recedes up the frame instead of sitting dead on. Cubes are placed wherever the
-lattice lands inside the tilted frustum, and coloured by a swirl of hue about a
-point on the plane: hue follows the angle about that point and drifts with the
-distance from it, so it covers every hue smoothly without reading as a ramp.
-
-The script writes the config as well as the scene because the two have to agree:
-the camera decides which lattice cells are in frame.
-"""
+"""Generate scenes/vertex_cubes.toml and configs/image/vertex_cubes.toml."""
 
 import argparse
 import math
 from pathlib import Path
 
-# What this design is called: it names the scene, the config and the renders, so
-# a new design is a copy of this script with a new NAME rather than an edit here.
 NAME = "vertex_cubes"
 
 SIDE = 1.0
 GAP = 0.2
 
-# Variants are the same design at another size or spacing, so they come in on
-# the command line and write under their own name rather than forking the file.
 _args = argparse.ArgumentParser(description=__doc__.splitlines()[0])
 _args.add_argument("--name", default=NAME)
 _args.add_argument("--side", type=float, default=SIDE)
@@ -43,8 +17,6 @@ _args.add_argument("--gap", type=float, default=GAP)
 _opts = _args.parse_args()
 NAME, SIDE, GAP = _opts.name, _opts.side, _opts.gap
 
-# Camera. The tilts swing it off the plane's normal, in degrees, along the
-# frame's up and right axes.
 DISTANCE = 20.0
 FOV = 30.0
 TILT_UP = -28.0
@@ -53,29 +25,15 @@ WIDTH = 420
 HEIGHT = 594
 SAMPLES = 64
 BOUNCES = 8
-# A shallow depth of field, focused on the middle of the frame so the near
-# bottom right and the far top left both soften a little.
 DEFOCUS_ANGLE = 2.2
 
-# Colour. Cubes are coloured in Oklab, where equal steps are equally different
-# to the eye, so no pair of neighbours stands out as a jump while another pair
-# looks the same. The field's two axes drive Oklab's two chroma axes and its
-# lightness, which varies hue, saturation and brightness together rather than
-# running a hue around a wheel. WARP bends the axes first so the result reads as
-# neither a linear ramp nor a radial one.
 WARP = 0.28
 CHROMA = 0.13
-# Where the field sits in the chroma plane, and how it is turned within it. The
-# frame is tall, so its long axis carries most of the picture: turning that axis
-# onto the green-to-orange diagonal and nudging the centre towards yellow keeps
-# the blues and violets from taking over.
 CHROMA_CENTRE = (0.005, 0.03)
 CHROMA_ANGLE = -40.0
 LIGHTNESS = 0.68
 LIGHTNESS_SWING = 0.09
 
-# A quad light behind the camera, up and to one side so the cubes shadow each
-# other. Placed by direction from the origin, size and radiance.
 LIGHT_UP = 1.0
 LIGHT_RIGHT = -0.8
 LIGHT_DISTANCE = 26.0
@@ -83,10 +41,7 @@ LIGHT_SIZE = 9.0
 LIGHT_RADIANCE = 50.0
 
 HALF = SIDE / 2
-# Flattening removes a third of the step's overshoot from each axis, so 1.5 * GAP
-# of overshoot leaves exactly GAP between faces afterwards.
 STEP = SIDE + 1.5 * GAP
-# Circumradius of a cube, the furthest any of its corners reaches.
 REACH = SIDE * math.sqrt(3) / 2
 
 ASPECT = WIDTH / HEIGHT
@@ -126,12 +81,9 @@ def unit(v):
 
 
 def flatten(v):
-    """Drop the component along the plane's normal."""
     return add(v, scale(NORMAL, -dot(v, NORMAL)))
 
 
-# One step per visible face: +x (right) and +y (above). The third, +z, is the
-# negative of their sum once flattened, so it needs no separate generator.
 A = flatten((STEP, -HALF, -HALF))
 B = flatten((-HALF, STEP, -HALF))
 
@@ -147,7 +99,6 @@ POSITION = scale(
 )
 LOOK_AT = (0.0, 0.0, 0.0)
 
-# Camera basis: back, right, up.
 CAM_W = unit(sub(POSITION, LOOK_AT))
 CAM_U = unit(cross(VUP, CAM_W))
 CAM_V = cross(CAM_W, CAM_U)
@@ -159,12 +110,10 @@ def centre(i, j):
 
 
 def plane_coords(c):
-    """Where a point sits on the plane, in its own right and up axes."""
     return dot(c, RIGHT), dot(c, UP)
 
 
 def visible(c):
-    """Whether a cube at this centre shows any of itself in frame."""
     d = sub(c, POSITION)
     depth = -dot(d, CAM_W)
     if depth <= REACH:
@@ -183,8 +132,6 @@ def vec(v):
 def light():
     d = unit(add(NORMAL, scale(UP, LIGHT_UP), scale(RIGHT, LIGHT_RIGHT)))
     pos = scale(d, LIGHT_DISTANCE)
-    # Edges spanning the quad, ordered so cross(u, v) points back at the scene:
-    # a diffuse light only emits from the side its normal faces.
     u = scale(unit(cross(d, UP)), LIGHT_SIZE)
     v = scale(unit(cross(d, u)), LIGHT_SIZE)
     if dot(cross(u, v), d) > 0:
@@ -199,7 +146,6 @@ def light():
 
 
 def oklab_to_rgb(lightness, a, b):
-    """Oklab to linear RGB, which is what an albedo is."""
     l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3
     m = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3
     s = (lightness - 0.0894841775 * a - 1.2914855480 * b) ** 3
@@ -215,7 +161,6 @@ def in_gamut(rgb):
 
 
 def albedo(lightness, a, b):
-    """The colour, with chroma pulled in until it is a colour that exists."""
     if in_gamut(oklab_to_rgb(lightness, a, b)):
         return oklab_to_rgb(lightness, a, b)
     lo, hi = 0.0, 1.0
@@ -229,14 +174,8 @@ def albedo(lightness, a, b):
 
 
 def colour_at(c, extent):
-    """Where this cube sits in Oklab, from where it sits on the plane.
-
-    The two axes are normalised separately: the field is taller than it is wide,
-    and sharing one scale would leave most of one chroma axis unused.
-    """
     x, y = plane_coords(c)
     u, v = x / extent[0], y / extent[1]
-    # Bend the axes into each other so neither one reads as a straight ramp.
     u, v = u + WARP * math.sin(2.1 * v + 0.6), v + WARP * math.sin(1.7 * u - 1.1)
     lightness = LIGHTNESS + LIGHTNESS_SWING * math.sin(1.4 * u - 1.0 * v + 0.3)
     turn = math.radians(CHROMA_ANGLE)
@@ -246,10 +185,6 @@ def colour_at(c, extent):
 
 
 def material(i, j, c, extent, taken):
-    """A cube's colour, nudged if the field gave two cubes the same one.
-
-    Lightness is walked in steps too small to see until the colour is its own.
-    """
     lightness, a, b = colour_at(c, extent)
     while True:
         rgb = albedo(lightness, a, b)
@@ -283,7 +218,6 @@ def config():
 
 
 def main():
-    # Wide enough that the tilted frustum's far edge is inside the search.
     span = int(4 * DISTANCE / math.sqrt(dot(A, A))) + 2
     placed = [
         (i, j, centre(i, j))

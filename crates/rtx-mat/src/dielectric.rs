@@ -15,7 +15,6 @@ use crate::Material;
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
 pub struct Dielectric {
-    /// The refraction index of the material
     r: F,
 }
 
@@ -30,7 +29,6 @@ impl Dielectric {
         Self { r }
     }
 
-    /// Compute Schlick's approximation of reflectance
     fn schlick(cos: F, r: F) -> F {
         let r0 = (1. - r) / (1. + r);
         let r0 = r0 * r0;

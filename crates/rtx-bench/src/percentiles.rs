@@ -1,6 +1,5 @@
 use crate::FrameData;
 
-/// Frame time percentiles for one benchmark run, in microseconds.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Percentiles {
     pub min: u64,
@@ -13,7 +12,6 @@ pub struct Percentiles {
 }
 
 impl Percentiles {
-    /// Summarize a run. Returns `None` for a run with no frames.
     pub fn from_frames(frames: &[FrameData]) -> Option<Self> {
         if frames.is_empty() {
             return None;
@@ -34,9 +32,6 @@ impl Percentiles {
     }
 }
 
-/// Nearest-rank percentile: the smallest value at or above which `percent` of the
-/// samples fall. Returns an observed sample rather than interpolating between two,
-/// so every column of the table is a frame time that actually happened.
 fn nearest_rank(sorted: &[u64], percent: f64) -> u64 {
     let rank = (percent / 100.0 * sorted.len() as f64).ceil() as usize;
     let index = rank.saturating_sub(1).min(sorted.len() - 1);
@@ -95,7 +90,6 @@ mod tests {
         assert_eq!(ascending, shuffled);
     }
 
-    /// A startup spike belongs to max, not to the middle of the distribution.
     #[test]
     fn outlier_does_not_move_the_median() {
         let p = Percentiles::from_frames(&frames(&[10, 10, 10, 10, 9000])).unwrap();

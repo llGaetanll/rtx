@@ -1,6 +1,3 @@
-# Glass needs the extra bounces: a ray entering the sphere spends several of
-# them before it leaves.
-
 type = "image"
 
 [camera]

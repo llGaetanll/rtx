@@ -1,5 +1,3 @@
-# Glass, diffuse and metal side by side: one sphere per material kind.
-
 background = [0.7, 0.8, 1.0]
 
 [materials.ground]

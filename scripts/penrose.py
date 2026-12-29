@@ -1,36 +1,5 @@
 #!/usr/bin/env python3
-"""Generate a Penrose rhombus tiling, extruded into a relief.
-
-Two rhombi - one with a 72 degree corner, one with 36 - tile the plane and can
-only tile it without ever repeating. That is the whole surprise of the thing:
-until Penrose found these in 1974 the expectation was that a set of shapes that
-tiles the plane at all can be made to tile it periodically. Then in 1982
-Shechtman found a metal whose diffraction pattern had five-fold symmetry, which
-a repeating crystal cannot have and an aperiodic packing can; it cost him his
-place on the research team and, eventually, the 2011 Nobel in chemistry.
-
-The construction here is de Bruijn's, from 1981, and is the reason this scene
-is a few dozen lines rather than a tiling engine. Take five families of parallel
-lines, each family turned a fifth of a turn from the last, and offset so that no
-three lines ever meet. Every crossing of two lines becomes one rhombus: which
-two families crossed decides its shape and its orientation, and where the
-crossing sits between the lines of the other three decides where the rhombus
-goes. There is no matching, no backtracking and no growth from a seed - each
-tile is computed from its crossing alone and they fit.
-
-That the tiles come out as rhombi is what makes this scene possible at all. A
-quad in this renderer is a corner and two edges leading away from it, which is
-to say any parallelogram, so a tile is one quad with no meshing in between: the
-two edge vectors are simply the two line directions that crossed. Extruding one
-into a prism is five more of the same quad - a top and four sides, with the
-bottom left off because it sits on the floor.
-
-The two shapes are given different heights and different colours, so the tiling
-is legible as the two-shape thing it is, and the light rakes across so the
-relief throws the tiles' edges into shadow. Colour drifts with position in Oklab
-on top of the split, which keeps a field this size from reading as two flat
-tones.
-"""
+"""Generate a Penrose rhombus tiling, extruded into a relief."""
 
 import argparse
 import math
@@ -43,27 +12,16 @@ _args.add_argument("--name", default=NAME)
 _opts = _args.parse_args()
 NAME = _opts.name
 
-# The tiling. EDGE is a rhombus side; RADIUS is how far from the origin tiles
-# are laid, which has to cover everything the camera can see of the floor.
 EDGE = 1.6
 RADIUS = 20.0
 
-# The five offsets, one per family of lines. Their sum must not be a whole
-# number: when it is, five lines meet at a point instead of two, the tiling
-# gains a perfect five-fold centre, and this construction - which assumes a
-# crossing belongs to exactly two families - produces overlapping rhombi there.
 GAMMA = (0.30, 0.20, -0.10, 0.15, 0.25)
 
-# How tall each shape stands. The fat one is taller, so the two are told apart
-# by their shadows as well as their colour.
 FAT_HEIGHT = 0.55
 THIN_HEIGHT = 0.32
-# A slow swell across the field, so the relief is not one flat step everywhere.
 HEIGHT_SWING = 0.35
 HEIGHT_SCALE = 0.11
 
-# Colour, in Oklab. The two shapes take two hues; each drifts with position so a
-# field this size does not read as two flat tones.
 FAT_HUE = 28.0
 THIN_HUE = 250.0
 HUE_DRIFT = 26.0
@@ -76,16 +34,12 @@ FLOOR_COLOR = (0.05, 0.05, 0.06)
 FLOOR_HALF = 90.0
 BACKGROUND = (0.020, 0.025, 0.040)
 
-# The key light, placed by the direction it lies in from the origin. Low, so it
-# rakes across the relief and the tiles shadow one another.
 LIGHT_ELEVATION = 34.0
 LIGHT_AZIMUTH = -52.0
 LIGHT_DISTANCE = 44.0
 LIGHT_SIZE = 18.0
 LIGHT_RADIANCE = 30.0
 
-# Camera. Steep enough that the tiling is legible as a pattern, shallow enough
-# that the relief and its shadows still read.
 ELEVATION = 58.0
 DISTANCE = 30.0
 FOV = 40.0
@@ -97,7 +51,6 @@ HEIGHT = 594
 SAMPLES = 500
 BOUNCES = 24
 
-# The five line directions, a fifth of a turn apart.
 AXES = [
     (math.cos(2 * math.pi * j / 5), math.sin(2 * math.pi * j / 5)) for j in range(5)
 ]
@@ -108,7 +61,6 @@ def vec(v):
 
 
 def crossing(r, s, kr, ks):
-    """Where line kr of family r meets line ks of family s."""
     (ar, br), (as_, bs) = AXES[r], AXES[s]
     det = ar * bs - br * as_
     if abs(det) < 1e-9:
@@ -118,12 +70,6 @@ def crossing(r, s, kr, ks):
 
 
 def tile_corner(point, r, s, kr, ks):
-    """The rhombus that crossing belongs to, as its corner in the plane.
-
-    Each of the other three families contributes the index of the line the
-    crossing falls just past, and the corner is those five indices read as
-    lengths along the five directions.
-    """
     x = y = 0.0
     for j, (ax, ay) in enumerate(AXES):
         if j == r:
@@ -138,10 +84,6 @@ def tile_corner(point, r, s, kr, ks):
 
 
 def tiles():
-    """Every rhombus within RADIUS of the origin, as (corner, u, v, fat)."""
-    # A crossing at distance d from the origin lands its tile at about 5d/2,
-    # because the five directions sum to five halves of the identity, so this is
-    # how far out the line indices have to run.
     reach = int(2 * RADIUS / (5 * EDGE)) + 3
     out = []
     for r in range(5):
@@ -155,15 +97,12 @@ def tiles():
                     corner = (corner[0] * EDGE, corner[1] * EDGE)
                     if math.hypot(*corner) > RADIUS:
                         continue
-                    # Neighbouring families give the fat rhombus, families two
-                    # apart the thin one.
                     fat = (s - r) % 5 in (1, 4)
                     out.append((corner, AXES[r], AXES[s], fat))
     return out
 
 
 def oklab_to_rgb(lightness, a, b):
-    """Oklab to linear RGB, which is what an albedo is."""
     l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3
     m = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3
     s = (lightness - 0.0894841775 * a - 1.2914855480 * b) ** 3
@@ -179,7 +118,6 @@ def in_gamut(rgb):
 
 
 def albedo(lightness, a, b):
-    """The colour, with chroma pulled in until it is a colour that exists."""
     if in_gamut(oklab_to_rgb(lightness, a, b)):
         return oklab_to_rgb(lightness, a, b)
     lo, hi = 0.0, 1.0
@@ -209,12 +147,6 @@ def height(centre, fat):
 
 
 def prism(name, corner, u, v, tall):
-    """A rhombus raised into a prism: a top and four sides.
-
-    The bottom is left off. It sits on the floor, so nothing can see it, and a
-    quad the renderer never reaches is still a quad it has to sort into the
-    hierarchy and step over.
-    """
     ux, uy = u[0] * EDGE, u[1] * EDGE
     vx, vy = v[0] * EDGE, v[1] * EDGE
     p = [
@@ -286,8 +218,6 @@ def light():
     d = unit(pos)
     u = tuple(x * LIGHT_SIZE for x in unit(cross(d, VUP)))
     v = tuple(x * LIGHT_SIZE for x in unit(cross(d, u)))
-    # A diffuse light only emits from the side its normal faces, so the edges
-    # are ordered to point cross(u, v) back at the scene.
     if dot(cross(u, v), d) > 0:
         u, v = v, u
     corner = tuple(pos[k] - u[k] / 2 - v[k] / 2 for k in range(3))

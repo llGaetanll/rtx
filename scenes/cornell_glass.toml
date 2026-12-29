@@ -1,15 +1,3 @@
-# The Cornell box with the short box replaced by a sphere of glass.
-#
-# The swap is from the third book of the Ray Tracing in One Weekend series,
-# where the sphere is what makes the case for sampling lights directly: a
-# diffuse box is lit well enough by rays that wander into the panel by luck, but
-# glass gathers the room into a small bright image and every ray that misses the
-# panel is a ray that misses the point of the sphere.
-#
-# The room is the same as `cornell_box.toml`, so the two can hang beside each
-# other: 555 wide and deep and 785.7828 tall, which gives the front opening the
-# proportions of A1 paper in portrait.
-
 background = [0.0, 0.0, 0.0]
 
 [materials.red]
@@ -89,7 +77,6 @@ max = [165.0, 330.0, 165.0]
 rotate_y = 15.0
 translate = [265.0, 0.0, 295.0]
 
-# Where the short box stood, sitting on the floor rather than intersecting it.
 [[objects]]
 name = "glass sphere"
 type = "sphere"

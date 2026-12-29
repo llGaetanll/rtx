@@ -9,29 +9,19 @@ use wgpu::{self};
 
 use crate::band_height::BandHeight;
 
-/// Accumulation target format. Rendering sums many passes, so the intermediate
-/// image has to hold unclamped linear values.
 const ACCUM_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba32Float;
 
-/// A multi-pass render request. Each pass draws `samples_per_pass` rays per pixel
-/// with a distinct RNG seed, and the passes are averaged into one image.
 pub struct AccumulatedRender<'a> {
-    /// The scene to trace, already resident on the GPU.
     pub scene: &'a SceneBuffers,
     pub width: u32,
     pub height: u32,
     pub passes: u32,
     pub samples_per_pass: u32,
-    /// Camera and bounce settings. `width`, `height`, `px_samples` and `seed`
-    /// are filled in per pass and may be left at their defaults here.
     pub constants: shared::ShaderConstants,
 }
 
-/// The one fragment entry point. Scenes are data now, not code, so there is no
-/// longer an entry point per scene.
 pub const FRAGMENT_ENTRY: &str = "trace_fs";
 
-/// The scene buffers bound to a pipeline, in binding order.
 const SCENE_BINDINGS: u32 = 8;
 
 pub struct GpuContext {
@@ -42,17 +32,11 @@ pub struct GpuContext {
     pub scene_layout: wgpu::BindGroupLayout,
 }
 
-/// A scene resident on the GPU. The buffers are kept alive alongside the bind
-/// group that refers to them.
 pub struct SceneBuffers {
     pub bind_group: wgpu::BindGroup,
     _buffers: Vec<wgpu::Buffer>,
 }
 
-/// Upload one array as a read-only storage buffer.
-///
-/// An empty array becomes a single zeroed element: a scene need not use every
-/// material kind, but a zero sized binding is not allowed.
 fn storage_buffer<T: bytemuck::Pod + bytemuck::Zeroable>(
     device: &wgpu::Device,
     label: &str,
@@ -76,11 +60,6 @@ impl GpuContext {
         instance_flags.remove(wgpu::InstanceFlags::VALIDATION);
         instance_flags.remove(wgpu::InstanceFlags::DEBUG);
 
-        // Vulkan only. The GL backend cannot take our SPIR-V as-is, so it goes
-        // through naga and renders several entry points incorrectly, and tearing
-        // down its EGL instance after the window is gone segfaults in the Wayland
-        // client library. Asking for Vulkan alone turns a missing driver into a
-        // clear failure at adapter selection instead of silently wrong output.
         wgpu::Instance::new(&InstanceDescriptor {
             backends: wgpu::Backends::VULKAN,
             flags: instance_flags,
@@ -88,8 +67,6 @@ impl GpuContext {
         })
     }
 
-    /// Create a new GPU context. If a surface is provided, the adapter will be
-    /// selected for compatibility with that surface.
     pub async fn new(
         instance: wgpu::Instance,
         surface: Option<&wgpu::Surface<'_>>,
@@ -109,9 +86,6 @@ impl GpuContext {
         {
             required_features |= wgpu::Features::SPIRV_SHADER_PASSTHROUGH;
         }
-        // Blending a 32 bit float target is forbidden by the WebGPU spec, so wgpu
-        // only allows it when validation is told to consult the real adapter
-        // capabilities. Accumulation needs it to sum passes on the GPU.
         if adapter
             .features()
             .contains(wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES)
@@ -119,10 +93,6 @@ impl GpuContext {
             required_features |= wgpu::Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES;
         }
 
-        // The adapter's own limits rather than the portable defaults, whose 8192
-        // texture bound and 256MB buffer bound are both well under what a render
-        // of any size needs from a tile. What the hardware will not raise is what
-        // decides the tile size, so asking for less only makes tiles smaller
         let required_limits = wgpu::Limits {
             max_push_constant_size: 256,
             ..adapter.limits()
@@ -201,12 +171,6 @@ impl GpuContext {
         Ok(())
     }
 
-    /// Upload a scene and build the bind group the shader reads it through.
-    ///
-    /// A ray reaches an instance only through a leaf of the hierarchy, so an
-    /// instance added after the hierarchy was built is one nothing can hit. That
-    /// misrenders quietly - the surface is simply not there - which is worth a
-    /// check here, where every scene passes on its way to the GPU.
     pub fn upload_scene(&self, scene: &crate::scene_data::SceneData) -> SceneBuffers {
         let covered: u32 = scene.bvh.iter().map(|node| node.count).sum();
         assert_eq!(
@@ -247,13 +211,10 @@ impl GpuContext {
         }
     }
 
-    /// Create a render pipeline for the given texture format and fragment entry point.
     pub fn create_pipeline(&self, format: wgpu::TextureFormat) -> wgpu::RenderPipeline {
         self.create_pipeline_with_blend(format, Some(wgpu::BlendState::REPLACE))
     }
 
-    /// Create a render pipeline with an explicit blend state. Formats that are
-    /// renderable but not blendable, such as `Rgba32Float`, require `None`.
     pub fn create_pipeline_with_blend(
         &self,
         format: wgpu::TextureFormat,
@@ -301,13 +262,6 @@ impl GpuContext {
             })
     }
 
-    /// Render a scene as several accumulation passes and return the averaged image
-    /// as linear RGBA floats.
-    ///
-    /// The image is rendered a tile at a time, so its size is not limited by what
-    /// the adapter will accept as a texture. `on_tile_pass` is called after every
-    /// pass with the tile it belongs to, and `on_tile_done` once a tile is
-    /// finished and has been placed in the image.
     pub async fn render_to_image_accumulated(
         &self,
         req: &AccumulatedRender<'_>,
@@ -335,7 +289,6 @@ impl GpuContext {
         Ok(image)
     }
 
-    /// Accumulation needs a float target it can both render to and blend into.
     fn check_can_accumulate(&self) -> Result<(), Box<dyn Error>> {
         let features = self.adapter.get_texture_format_features(ACCUM_FORMAT);
 
@@ -390,7 +343,6 @@ impl GpuContext {
         );
     }
 
-    /// Map a readback buffer and return its contents as floats, dropping row padding.
     fn read_floats(
         &self,
         buffer: &wgpu::Buffer,
@@ -424,7 +376,6 @@ impl GpuContext {
     }
 }
 
-/// One tile of an image: where it starts and how big it is.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct Tile {
     pub x: u32,
@@ -433,11 +384,6 @@ pub struct Tile {
     pub height: u32,
 }
 
-/// How an image is cut into tiles that the GPU will accept as render targets.
-///
-/// An image is not required to be a texture. It is required to be *made of*
-/// textures, and the largest one this adapter allows is what sets the tile size.
-/// A small image comes out as a single tile and nothing about the render changes.
 #[derive(Copy, Clone, Debug)]
 pub struct Tiling {
     pub image_width: u32,
@@ -447,17 +393,6 @@ pub struct Tiling {
 }
 
 impl Tiling {
-    /// Cut an image into the largest tiles this device can render and read back.
-    ///
-    /// Two limits bind. A tile is a texture, so neither side may pass
-    /// `max_texture_dimension_2d`; and a tile is read back through one buffer, so
-    /// its padded rows may not add up past `max_buffer_size`. The second is what
-    /// usually decides the height, since a row of a float image is wide.
-    ///
-    /// `RTX_MAX_TILE` overrides the texture limit downwards. On hardware that
-    /// will happily render A1 in one piece, that is the only way to make the
-    /// tiling path run over an image small enough to check by eye: set it low and
-    /// the result should still come out identical to the untiled render.
     pub fn new(device: &wgpu::Device, image_width: u32, image_height: u32) -> Self {
         let limits = device.limits();
 
@@ -475,7 +410,6 @@ impl Tiling {
         )
     }
 
-    /// The tiling an image gets under the given limits, apart from any device.
     fn within(
         image_width: u32,
         image_height: u32,
@@ -484,7 +418,6 @@ impl Tiling {
     ) -> Self {
         let tile_width = image_width.min(max_dimension);
 
-        // What one row of a tile costs to read back, padded as the copy requires
         let bytes_per_pixel = ACCUM_FORMAT.block_copy_size(None).expect("Sized format");
         let padded_row = (tile_width * bytes_per_pixel).div_ceil(256) * 256;
         let rows_that_fit = (max_buffer_size / padded_row as u64).max(1);
@@ -513,9 +446,6 @@ impl Tiling {
         self.tiles_across() * self.tiles_down()
     }
 
-    /// Every tile of the image, left to right and top to bottom. Tiles at the
-    /// right and bottom edges are clipped to what is left of the image rather
-    /// than hanging over it, so no ray is traced for a pixel that does not exist.
     pub fn tiles(&self) -> impl Iterator<Item = Tile> + '_ {
         (0..self.tiles_down()).flat_map(move |row| {
             (0..self.tiles_across()).map(move |col| {
@@ -533,18 +463,10 @@ impl Tiling {
     }
 }
 
-/// A float image that passes of a render are summed into.
-///
-/// The target is one tile of the image being rendered, which for an image small
-/// enough to be a texture is the whole of it. The texture is sized for the
-/// largest tile once and then reused: [`Accumulator::start_tile`] moves it to the
-/// next tile without allocating again.
 pub struct Accumulator {
     texture: wgpu::Texture,
     view: wgpu::TextureView,
     pipeline: wgpu::RenderPipeline,
-    /// The size of the image being rendered, which every tile shares because it
-    /// is what the camera is built from.
     image_width: u32,
     image_height: u32,
     tile: Tile,
@@ -553,8 +475,6 @@ pub struct Accumulator {
 }
 
 impl Accumulator {
-    /// An accumulator that will be moved across the tiles of `tiling`, starting
-    /// at the first of them.
     pub fn tiled(gpu: &GpuContext, tiling: &Tiling) -> Result<Self, Box<dyn Error>> {
         let first = tiling
             .tiles()
@@ -571,9 +491,6 @@ impl Accumulator {
         )
     }
 
-    /// The texture is allocated at the full tile size and kept for every tile,
-    /// including the clipped ones along the right and bottom edges. Those draw
-    /// into the top left of it and read back only the part they filled.
     fn for_tiles(
         gpu: &GpuContext,
         image_width: u32,
@@ -586,8 +503,6 @@ impl Accumulator {
 
         gpu.check_can_accumulate()?;
 
-        // Each pass adds its samples straight into the target, so the image never
-        // leaves the GPU until it is asked for
         let additive = wgpu::BlendComponent {
             src_factor: wgpu::BlendFactor::One,
             dst_factor: wgpu::BlendFactor::One,
@@ -637,12 +552,6 @@ impl Accumulator {
         (texture, view)
     }
 
-    /// Make this an accumulator for a whole image of a new size, emptied. The
-    /// pipeline does not depend on the size and is kept, so this is cheap enough
-    /// to do on every step of a window being dragged larger.
-    ///
-    /// Only for an image that is one tile, which is what a window is. The view
-    /// changes, so anything bound to the old one has to be bound again.
     pub fn resize(&mut self, gpu: &GpuContext, width: u32, height: u32) {
         let (texture, view) = Self::target(gpu, width, height);
 
@@ -658,12 +567,6 @@ impl Accumulator {
         });
     }
 
-    /// Draw a whole image of `width` by `height` into the top left of the
-    /// texture that is already there, emptying it if that is a change of size.
-    ///
-    /// For a view that trades resolution for speed from one frame to the next.
-    /// Reallocating for every change would cost more than the frames it saves,
-    /// and a smaller image fits in the texture a larger one needed.
     pub fn set_image_size(&mut self, width: u32, height: u32) {
         assert!(
             width <= self.texture.width() && height <= self.texture.height(),
@@ -686,13 +589,10 @@ impl Accumulator {
         });
     }
 
-    /// Throw away what has been summed, so the next pass starts from nothing.
     pub fn reset(&mut self) {
         self.passes_done = 0;
     }
 
-    /// The summed image, for a shader that wants to display it. Its values are
-    /// `passes_done()` times brighter than the image being rendered.
     pub fn view(&self) -> &wgpu::TextureView {
         &self.view
     }
@@ -705,19 +605,11 @@ impl Accumulator {
         self.tile
     }
 
-    /// Point the accumulator at another tile and empty it, so the passes drawn
-    /// next start from nothing rather than from the tile before.
     pub fn start_tile(&mut self, tile: Tile) {
         self.tile = tile;
         self.passes_done = 0;
     }
 
-    /// Draw one more pass of `samples_per_pass` samples per pixel into the image.
-    /// `constants` supplies the camera and bounce settings; the resolution, sample
-    /// count and seed are this accumulator's to decide.
-    ///
-    /// Waits for the pass to finish, which keeps a long render from queueing
-    /// more work than the watchdog will allow.
     pub fn pass(
         &mut self,
         gpu: &GpuContext,
@@ -756,9 +648,6 @@ impl Accumulator {
         Ok(())
     }
 
-    /// Record one more pass into `encoder` without submitting or waiting on it,
-    /// for a caller that has more to draw in the same submission, such as a
-    /// window showing the result in the same frame.
     pub fn record_pass(
         &mut self,
         encoder: &mut wgpu::CommandEncoder,
@@ -781,15 +670,11 @@ impl Accumulator {
         rows: Range<u32>,
     ) {
         let push_constants = shared::ShaderConstants {
-            // The whole image, not this tile. The camera is built from these, so
-            // sending the tile's size would give each tile its own framing and
-            // the pieces would not join up
             width: self.image_width,
             height: self.image_height,
             tile_x: self.tile.x,
             tile_y: self.tile.y,
             px_samples: samples_per_pass,
-            // Seed 0 would match the live path, so start at 1
             seed: self.passes_done + 1,
             ..*constants
         };
@@ -816,9 +701,6 @@ impl Accumulator {
 
             rpass.set_pipeline(&self.pipeline);
             rpass.set_bind_group(0, &scene.bind_group, &[]);
-            // A tile clipped by the edge of the image is smaller than the
-            // texture it is drawn into, and the rest of that texture is not part
-            // of the picture. Tracing it would be work thrown away
             rpass.set_scissor_rect(0, rows.start, self.tile.width, rows.end - rows.start);
             rpass.set_push_constants(
                 wgpu::ShaderStages::VERTEX_FRAGMENT,
@@ -829,8 +711,6 @@ impl Accumulator {
         }
     }
 
-    /// Read this tile back as linear RGBA floats, averaged over the passes drawn
-    /// so far. A render stopped early is still a picture, only a noisier one.
     pub fn read(&self, gpu: &GpuContext) -> Result<Vec<f32>, Box<dyn Error>> {
         let tile = self.tile;
         let bytes_per_pixel = ACCUM_FORMAT.block_copy_size(None).expect("Sized format");
@@ -880,9 +760,6 @@ impl Accumulator {
         Ok(accum)
     }
 
-    /// Read this tile back and place it in `image`, a buffer holding the whole
-    /// picture as RGBA floats. The tile's rows are not contiguous there, so each
-    /// goes to its own offset.
     pub fn read_into(&self, gpu: &GpuContext, image: &mut [f32]) -> Result<(), Box<dyn Error>> {
         const CHANNELS: usize = 4;
 
@@ -906,12 +783,9 @@ impl Accumulator {
 mod tests {
     use super::*;
 
-    /// A 5090's limits, which is what the A1 render is cut up under.
     const MAX_DIM: u32 = 16384;
     const MAX_BUFFER: u64 = 1 << 31;
 
-    /// An image inside every limit is one tile, and tiling changes nothing about
-    /// how it is rendered.
     #[test]
     fn small_image_is_a_single_tile() {
         let tiling = Tiling::within(800, 600, MAX_DIM, MAX_BUFFER);
@@ -928,8 +802,6 @@ mod tests {
         );
     }
 
-    /// The case that started this: A1 at 300dpi is past the 8192 a texture is
-    /// allowed to be under the portable limits.
     #[test]
     fn a1_is_tiled_under_portable_limits() {
         let tiling = Tiling::within(7016, 9933, 8192, MAX_BUFFER);
@@ -940,7 +812,6 @@ mod tests {
         assert_eq!(tiling.tiles_down(), 2);
     }
 
-    /// Tiles have to cover every pixel exactly once, however the image divides.
     #[test]
     fn tiles_cover_the_image_exactly() {
         for (w, h) in [(7016, 9933), (100, 100), (1, 1), (513, 97), (4096, 4096)] {
@@ -966,8 +837,6 @@ mod tests {
         }
     }
 
-    /// A tile is never bigger than the texture the accumulator allocates for it,
-    /// which is what the edge tiles are clipped to avoid.
     #[test]
     fn tiles_never_exceed_the_tile_size() {
         let tiling = Tiling::within(7016, 9933, 4096, MAX_BUFFER);
@@ -978,11 +847,8 @@ mod tests {
         }
     }
 
-    /// A buffer too small for a whole texture's worth of rows is what decides the
-    /// tile height, since a float row of a wide image is expensive to read back.
     #[test]
     fn readback_limit_shortens_tiles() {
-        // 4096 pixels of RGBA32F is 65536 bytes a row, so 64MB is 1024 rows
         let tiling = Tiling::within(4096, 4096, MAX_DIM, 64 << 20);
 
         assert_eq!(tiling.tile_width, 4096);

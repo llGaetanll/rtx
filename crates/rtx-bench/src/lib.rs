@@ -21,20 +21,17 @@ pub use types::BenchmarkMetadata;
 pub use types::FrameRecord;
 pub use types::GpuInfo;
 
-/// A single frame's data: frame number and render time.
 #[derive(Clone)]
 pub struct FrameData {
     pub frame: u32,
     pub time_us: u64,
 }
 
-/// A parsed benchmark run with metadata and frame data.
 pub struct BenchmarkRun {
     pub metadata: BenchmarkMetadata,
     pub frames: Vec<FrameData>,
 }
 
-/// Data for a single SHA's benchmark run, including timestamp for ordering.
 #[derive(Clone)]
 pub struct ShaRun {
     pub sha: String,
@@ -43,25 +40,21 @@ pub struct ShaRun {
     pub metadata: BenchmarkMetadata,
 }
 
-/// All runs for a single benchmark, grouped by SHA.
 pub struct BenchmarkData {
     pub name: String,
     pub runs: Vec<ShaRun>,
 }
 
-/// Load a benchmark run from a JSONL file.
 pub fn load_benchmark_run(path: &Path) -> Result<BenchmarkRun> {
     let file =
         fs::File::open(path).with_context(|| format!("Failed to open {}", path.display()))?;
     let reader = BufReader::new(file);
     let mut lines = reader.lines();
 
-    // First line is metadata
     let metadata_line = lines.next().context("Empty benchmark file")??;
     let metadata: BenchmarkMetadata =
         serde_json::from_str(&metadata_line).context("Failed to parse benchmark metadata")?;
 
-    // Remaining lines are frame records
     let mut frames = Vec::new();
     for line in lines {
         let line = line?;
@@ -75,17 +68,13 @@ pub fn load_benchmark_run(path: &Path) -> Result<BenchmarkRun> {
     Ok(BenchmarkRun { metadata, frames })
 }
 
-/// Parsed benchmark filename components.
 struct BenchmarkFilename {
     timestamp: String,
     name: String,
 }
 
-/// Parse a benchmark filename like "2026-01-15-23-45-09-two_spheres.jsonl"
 fn parse_benchmark_filename(filename: &str) -> Option<BenchmarkFilename> {
     let stem = filename.strip_suffix(".jsonl")?;
-    // Format: YYYY-MM-DD-HH-MM-SS-name
-    // The timestamp is 19 chars (2026-01-15-23-45-09) plus a dash
     if stem.len() < 21 {
         return None;
     }
@@ -97,14 +86,7 @@ fn parse_benchmark_filename(filename: &str) -> Option<BenchmarkFilename> {
     })
 }
 
-/// Load all benchmark data from bench/results directory.
-///
-/// Returns a list of BenchmarkData, each containing runs sorted by timestamp (oldest first).
-/// Only includes the most recent run per SHA per benchmark.
 pub fn load_all_benchmarks(bench_results_dir: &Path) -> Result<Vec<BenchmarkData>> {
-    // First pass: collect all runs, grouped by (benchmark_name, sha)
-    // Track timestamp to keep only most recent
-    /// One loaded run, keyed by benchmark name and then SHA while collecting.
     struct LoadedRun {
         timestamp: String,
         frames: Vec<FrameData>,
@@ -113,7 +95,6 @@ pub fn load_all_benchmarks(bench_results_dir: &Path) -> Result<Vec<BenchmarkData
 
     let mut all_runs: HashMap<String, HashMap<String, LoadedRun>> = HashMap::new();
 
-    // Iterate over SHA directories
     for sha_entry in fs::read_dir(bench_results_dir)? {
         let sha_entry = sha_entry?;
         let sha_path = sha_entry.path();
@@ -122,7 +103,6 @@ pub fn load_all_benchmarks(bench_results_dir: &Path) -> Result<Vec<BenchmarkData
         }
         let sha = sha_entry.file_name().to_string_lossy().to_string();
 
-        // Iterate over JSONL files in this SHA directory
         for file_entry in fs::read_dir(&sha_path)? {
             let file_entry = file_entry?;
             let file_path = file_entry.path();
@@ -159,7 +139,6 @@ pub fn load_all_benchmarks(bench_results_dir: &Path) -> Result<Vec<BenchmarkData
                     v.insert(loaded);
                 }
                 std::collections::hash_map::Entry::Occupied(mut o) => {
-                    // Keep the more recent one (lexicographic comparison works for our timestamp format)
                     if loaded.timestamp > o.get().timestamp {
                         o.insert(loaded);
                     }
@@ -168,7 +147,6 @@ pub fn load_all_benchmarks(bench_results_dir: &Path) -> Result<Vec<BenchmarkData
         }
     }
 
-    // Second pass: convert to BenchmarkData with runs sorted by timestamp (oldest first)
     let mut result: Vec<BenchmarkData> = all_runs
         .into_iter()
         .map(|(name, by_sha)| {
@@ -181,13 +159,11 @@ pub fn load_all_benchmarks(bench_results_dir: &Path) -> Result<Vec<BenchmarkData
                     metadata: run.metadata,
                 })
                 .collect();
-            // Sort by timestamp (oldest first, so newer commits render on top)
             runs.sort_by(|a, b| a.timestamp.cmp(&b.timestamp));
             BenchmarkData { name, runs }
         })
         .collect();
 
-    // Sort benchmarks by name for consistent ordering
     result.sort_by(|a, b| a.name.cmp(&b.name));
 
     Ok(result)

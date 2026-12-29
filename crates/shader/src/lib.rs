@@ -25,8 +25,6 @@ use spirv_std::glam::vec4;
 use spirv_std::image::Image2d;
 use spirv_std::spirv;
 
-/// Build camera params from ShaderConstants. The host supplies every camera and
-/// quality setting, along with the scene's background.
 fn cam_params_from_constants(constants: &ShaderConstants) -> CameraParams {
     let lookfrom = Vec3::new(
         constants.cam_pos[0],
@@ -62,26 +60,13 @@ fn cam_params_from_constants(constants: &ShaderConstants) -> CameraParams {
     }
 }
 
-/// Basic PCG
 fn pcg(state: u32) -> u32 {
     let state = state.wrapping_mul(747796405).wrapping_add(2891336453);
     let word = ((state >> ((state >> 28) + 4)) ^ state).wrapping_mul(277803737);
     (word >> 22) ^ word
 }
 
-/// Seed one pixel's chain for one pass.
-///
-/// Each input gets its own mixing round. Summing them into one word instead left
-/// vertical neighbours one apart going into a single round, which is not enough
-/// avalanche: their first draws came out correlated at r = -0.13 eight rows apart,
-/// and no amount of passes averaged that away.
-///
-/// `x` and `y` are the pixel's place in the whole image, not in the tile being
-/// drawn. Seeding from the tile local coordinate instead would give the first
-/// pixel of every tile the same chain, and the tiling would print itself into the
-/// noise.
 fn gen_state(x: u32, y: u32, seed: u32) -> u32 {
-    // Zero is a fixed point of the xorshift chain, so never hand it one
     pcg(x ^ pcg(y ^ pcg(seed))).max(1)
 }
 
@@ -92,13 +77,7 @@ pub fn main_vs(#[spirv(vertex_index)] vert_id: i32, #[spirv(position)] out_pos: 
     *out_pos = vec4(pos.x, pos.y, 0.0, 1.0);
 }
 
-/// The one entry point for every scene.
-///
-/// Scenes used to be Rust code with an entry point each, which meant every pixel
-/// rebuilt the whole scene before tracing a single ray. They are now data the host
-/// builds once and uploads, so this shader only reads them.
 #[spirv(fragment)]
-// Each argument is a binding the shader needs, not a parameter list to shorten
 #[allow(clippy::too_many_arguments)]
 pub fn trace_fs(
     #[spirv(frag_coord)] frag_coord: Vec4,
@@ -117,9 +96,6 @@ pub fn trace_fs(
 
     let world = Scene::new(instances, bvh);
 
-    // The buffer is padded to one element when the scene has no emitters, since a
-    // zero sized binding is not allowed, so the count decides how much of it is
-    // real rather than its length
     let lights = Lights::bounded(lights, constants.light_count as usize);
     let mat_table = MaterialTable {
         lambertians,
@@ -129,9 +105,6 @@ pub fn trace_fs(
     };
     let tex_table = TextureTable { solids };
 
-    // Where this fragment sits in the whole image. The draw covers one tile, so
-    // the fragment coordinate is tile local and the camera, which knows only the
-    // full image, has to be asked about the pixel this really is
     let x = frag_coord.x as u32 + constants.tile_x;
     let y = frag_coord.y as u32 + constants.tile_y;
 
@@ -145,12 +118,6 @@ pub fn trace_fs(
     *output = vec4(color.x, color.y, color.z, 1.0);
 }
 
-/// Shrink one finished tile into the preview image.
-///
-/// Drawn over the whole preview target, so most fragments are outside the
-/// rectangle this tile occupies and are discarded rather than written. Keeping
-/// the other tiles is the point: the preview is built up over the course of the
-/// render and each tile only touches its own part of it.
 #[spirv(fragment)]
 pub fn tile_blit_fs(
     #[spirv(frag_coord)] frag_coord: Vec4,
@@ -162,14 +129,9 @@ pub fn tile_blit_fs(
     let y = frag_coord.y - constants.dst_y;
 
     if x < 0.0 || y < 0.0 || x >= constants.dst_width || y >= constants.dst_height {
-        // Another tile's part of the preview, or the margin past the last tile
-        // in a row. Discarding leaves whatever was drawn there before
         spirv_std::arch::kill();
     }
 
-    // Nearest texel of the tile, which is all a non filterable float image
-    // allows. The preview is a look at the framing rather than the render, so
-    // the aliasing that comes with shrinking this way does not matter
     let u = (x / constants.dst_width * constants.tile_width as f32) as u32;
     let v = (y / constants.dst_height * constants.tile_height as f32) as u32;
 
@@ -182,12 +144,6 @@ pub fn tile_blit_fs(
     *output = vec4(color.x, color.y, color.z, 1.0);
 }
 
-/// Show an in-progress accumulated image in a window.
-///
-/// The image keeps its own resolution and aspect ratio, so it is scaled to fit
-/// the window and the leftover space on either side is left black. Texels are
-/// picked rather than filtered, which the float target the render accumulates
-/// into cannot do anyway.
 #[spirv(fragment)]
 pub fn blit_fs(
     #[spirv(frag_coord)] frag_coord: Vec4,

@@ -10,7 +10,6 @@ mod generators {
     use core::ops::Shl;
     use core::ops::Shr;
 
-    /// A simple PRF with no dependencies.
     pub fn prf<T>(state: T) -> T
     where
         T: Shl<i32, Output = T> + Shr<i32, Output = T> + BitXorAssign + Copy,
@@ -18,9 +17,6 @@ mod generators {
         xorshift(state)
     }
 
-    /// xorshift
-    ///
-    /// See: https://en.wikipedia.org/wiki/Xorshift#Example_implementation
     fn xorshift<T>(state: T) -> T
     where
         T: Shl<i32, Output = T> + Shr<i32, Output = T> + BitXorAssign + Copy,
@@ -39,7 +35,6 @@ pub fn init_state() -> RandState {
     42
 }
 
-/// Generates a pseudo-random `u64` in its entire domain.
 pub fn rand_u32(state: &mut RandState) -> RandState {
     *state = generators::prf(*state);
 
@@ -65,7 +60,6 @@ where
     start + u % (end - start)
 }
 
-/// Generates a pseudo-random `F` in `[0, 1)`.
 pub fn rand_f(state: &mut RandState) -> F {
     let x = rand_u32(state);
 
@@ -74,7 +68,6 @@ pub fn rand_f(state: &mut RandState) -> F {
     (man as F) / (1u32 << F::MANTISSA_DIGITS) as F
 }
 
-/// Generates a pseudo-random `F` in the given range.
 pub fn rand_f_range<R>(state: &mut RandState, range: R) -> F
 where
     R: Borrow<Range<F>>,

@@ -19,18 +19,14 @@ const SAMPLES_PER_PASS: u32 = 8;
 
 const OUTPUT_DIR: &str = "renders";
 
-/// How a requested sample count is split into passes.
 #[derive(Copy, Clone)]
 pub struct RenderPlan {
     pub passes: u32,
     pub samples_per_pass: u32,
-    /// What the passes add up to, which is the requested count rounded up.
     pub samples: u32,
 }
 
 impl RenderPlan {
-    /// Passes are equal in size, so the requested sample count rounds up to the
-    /// nearest multiple that divides evenly.
     fn new(name: &str, requested: u32) -> Self {
         let passes = requested.div_ceil(SAMPLES_PER_PASS);
         let samples_per_pass = requested.div_ceil(passes);
@@ -50,8 +46,6 @@ impl RenderPlan {
     }
 }
 
-/// Convert the accumulated linear image to an 8-bit sRGB image. The live path
-/// gets this transfer for free from its sRGB render target.
 fn encode_srgb(accumulated: &[f32], width: u32, height: u32) -> image::RgbaImage {
     let mut bytes = Vec::with_capacity((width * height * 4) as usize);
 
@@ -90,19 +84,11 @@ pub fn format_duration(duration: Duration) -> String {
     }
 }
 
-/// Timing for a render in progress, and the lines it reports as it goes.
-///
-/// A render is measured in passes over tiles, so the unit of progress is one pass
-/// over one tile and the total is that times the number of tiles. Counting passes
-/// alone would restart the estimate at every tile.
 pub struct Progress {
     plan: RenderPlan,
     tiles: u32,
-    /// Samples in one pass over one tile. Edge tiles are smaller, so this is an
-    /// average over the image rather than exact for any one of them.
     samples_per_tile_pass: u64,
     tile_passes_done: u32,
-    /// Which tile is being drawn, counted from one for the log.
     tile: u32,
     start: Instant,
 }
@@ -121,7 +107,6 @@ impl Progress {
         }
     }
 
-    /// Every pass over every tile, which is what the render has to get through.
     fn total_tile_passes(&self) -> u32 {
         self.plan.passes * self.tiles
     }
@@ -132,8 +117,6 @@ impl Progress {
             / 1e6
     }
 
-    /// Say how the render is cut up, when it is cut up at all. A single tile is
-    /// the ordinary case and needs no remark.
     pub fn log_tiling(&self, tile_width: u32, tile_height: u32) {
         if self.tiles > 1 {
             log::info!(
@@ -145,19 +128,16 @@ impl Progress {
         }
     }
 
-    /// Move on to the next tile, so later passes are reported against it.
     pub fn next_tile(&mut self) {
         self.tile += 1;
     }
 
-    /// A line per finished pass, with an estimate of the time left.
     pub fn log_pass(&mut self, done: u32) {
         self.tile_passes_done += 1;
 
         let total = self.total_tile_passes();
         let eta = self.start.elapsed() / self.tile_passes_done * (total - self.tile_passes_done);
 
-        // The tile is worth naming only when there is more than one of them
         let where_ = if self.tiles > 1 {
             format!("tile {}/{}  ", self.tile, self.tiles)
         } else {
@@ -177,7 +157,6 @@ impl Progress {
         );
     }
 
-    /// The closing line, once the whole image has been written out.
     pub fn log_saved(&self, path: &Path) {
         log::info!(
             "saved {} ({} spp in {}, {:.1} Msamples/s avg)",
@@ -189,7 +168,6 @@ impl Progress {
     }
 }
 
-/// Save an accumulated image under a timestamped name and return where it went.
 pub fn save(
     name: &str,
     accumulated: &[f32],
@@ -205,7 +183,6 @@ pub fn save(
     Ok(path)
 }
 
-/// Announce what is about to be rendered.
 pub fn log_start(name: &str, scene_path: &Path, def: &ImageConfig, plan: RenderPlan) {
     log::info!(
         "rendering {} ({}) {}x{} {} spp {} bounces",
@@ -218,7 +195,6 @@ pub fn log_start(name: &str, scene_path: &Path, def: &ImageConfig, plan: RenderP
     );
 }
 
-/// Render `scene_path` through `config_path` and save the resulting image.
 pub fn run_render(
     scene_path: &Path,
     config_path: &Path,

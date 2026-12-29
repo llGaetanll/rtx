@@ -14,15 +14,10 @@ use crate::Material;
 #[derive(Clone, Copy, Default)]
 #[repr(C)]
 pub struct Metal {
-    /// Plain floats rather than a `Vec3`, so the host and the shader agree on the
-    /// layout. See `SolidTexture` for the reason.
     albedo: [F; 3],
     fuzz: F,
 }
 
-// SAFETY: `repr(C)` over three floats of color and one of fuzz, so every bit
-// pattern is valid and there is no implicit padding. See `Instance` for why this
-// is not derived.
 unsafe impl Zeroable for Metal {}
 unsafe impl Pod for Metal {}
 
@@ -38,10 +33,6 @@ impl Metal {
 }
 
 impl Material for Metal {
-    /// A fuzzed metal is really a narrow glossy lobe rather than a mirror, so
-    /// this is a simplification. Calling it specular costs a little accuracy on
-    /// very fuzzy metal and keeps the direct lighting estimate from having to
-    /// evaluate a lobe it has no formula for.
     fn is_specular(&self, _rec: &HitRecord) -> bool {
         true
     }

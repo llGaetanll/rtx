@@ -15,17 +15,6 @@ fn build_shader(path_to_crate: &str) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// Whether to leave the shader alone and reuse whatever the last real build made.
-///
-/// rust-analyzer runs cargo over the whole workspace whenever a file is saved.
-/// That runs this build script, which starts a second cargo for the SPIR-V
-/// target, and that one waits on the shared package cache lock the first one is
-/// holding. Neither can finish, so every later cargo command queues behind them
-/// until the processes are killed. It only bites when the dependency graph
-/// changes, since that is when the lock is taken, which makes it a confusing way
-/// to lose half an hour.
-///
-/// Set `RTX_SKIP_SHADER_BUILD` to force the same behaviour by hand.
 fn skip_shader_build() -> bool {
     if env::var_os("RTX_SKIP_SHADER_BUILD").is_some() {
         return true;
@@ -34,12 +23,6 @@ fn skip_shader_build() -> bool {
     env::var("RUSTC_WRAPPER").is_ok_and(|wrapper| wrapper.contains("rust-analyzer"))
 }
 
-/// Where a previous real build left the compiled shader.
-///
-/// `include_spirv!` needs the path at compile time whether or not this script
-/// built anything, so a skipped build points at the existing artifact. Before the
-/// first real build there is nothing to point at, and the compile error names the
-/// missing file.
 fn previously_built_shader() -> Option<PathBuf> {
     let manifest = PathBuf::from(env::var("CARGO_MANIFEST_DIR").ok()?);
     let path = manifest
@@ -51,11 +34,8 @@ fn previously_built_shader() -> Option<PathBuf> {
 }
 
 fn set_git_sha() {
-    // Re-run if HEAD changes (e.g., branch switch)
     println!("cargo::rerun-if-changed=../../.git/HEAD");
 
-    // Also watch the ref that HEAD points to (e.g., refs/heads/master)
-    // This ensures we re-run when new commits are made on the current branch
     if let Ok(head_contents) = std::fs::read_to_string("../../.git/HEAD")
         && let Some(ref_path) = head_contents.trim().strip_prefix("ref: ")
     {

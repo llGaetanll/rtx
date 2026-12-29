@@ -36,35 +36,23 @@ use crate::scene_data;
 use crate::window_surface::WindowSurface;
 use crate::window_surface::WindowSurfaceBuilder;
 
-/// Extract GPU info from a wgpu adapter.
 fn gpu_info_from_adapter(adapter: &wgpu::Adapter) -> GpuInfo {
     let info = adapter.get_info();
     GpuInfo::new(info.name, info.driver, format!("{:?}", info.backend))
 }
 
-/// Git SHA baked in at build time via build.rs.
 const GIT_SHA: &str = env!("GIT_SHA");
 
-/// How often to report progress. A benchmark otherwise prints nothing between
-/// its start and its results, which is indistinguishable from a hang when a
-/// frame takes seconds.
 const PROGRESS_INTERVAL: u32 = 10;
 
-/// Format of the offscreen target a headless benchmark draws into. The same format
-/// a window's swapchain gets on the Vulkan drivers this runs on, so the fragment
-/// shader writes the same bytes either way.
 const HEADLESS_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Bgra8UnormSrgb;
 
-/// A queued benchmark: what to look at, and the moving camera that looks at it.
 struct QueuedBenchmark {
     name: String,
     scene_path: PathBuf,
     def: VideoConfig,
 }
 
-/// A run through the queued benchmarks, independent of where the frames end up.
-/// The window and headless modes both drive one of these, handing it a view to
-/// draw each frame into.
 struct Session {
     gpu: GpuContext,
     gpu_info: GpuInfo,
@@ -73,8 +61,6 @@ struct Session {
     scene: crate::scene_data::SceneInfo,
     current: QueuedBenchmark,
     camera_path: CameraPath,
-    /// The camera settings the path does not record: which way is up, and the
-    /// lens. Sampled per frame like the position is.
     tracks: CameraTracks,
     frame_records: Vec<FrameRecord>,
     queue: Vec<QueuedBenchmark>,
@@ -119,7 +105,6 @@ impl Session {
         })
     }
 
-    /// The size the current benchmark asks to be rendered at.
     fn size(&self) -> (u32, u32) {
         (
             self.current.def.output.width,
@@ -127,13 +112,10 @@ impl Session {
         )
     }
 
-    /// Whether every frame of the current benchmark has been rendered.
     fn current_done(&self) -> bool {
         self.frame_records.len() as u32 >= self.camera_path.frame_count()
     }
 
-    /// Write the current benchmark's results and move on to the next one.
-    /// Returns false once the queue is empty.
     fn finish_current(&mut self, resolution: [u32; 2]) -> Result<bool, Box<dyn Error>> {
         match self.write_results(resolution) {
             Ok(path) => log::info!("Benchmark results written to {}", path.display()),
@@ -151,7 +133,6 @@ impl Session {
             next.scene_path.display()
         );
 
-        // The pipeline is shared across scenes, so only the buffers behind it change
         let scene = scene_data::load(&next.scene_path)?;
         self.scene = scene.info();
         self.scene_buffers = self.gpu.upload_scene(&scene);
@@ -164,8 +145,6 @@ impl Session {
         Ok(true)
     }
 
-    /// Render the next frame of the current benchmark into `view` and record how
-    /// long it took, counting from `frame_start`.
     fn render_frame(
         &mut self,
         frame_start: Instant,
@@ -175,7 +154,6 @@ impl Session {
     ) -> Result<(), Box<dyn Error>> {
         let frame_index = self.frame_records.len() as u32;
 
-        // Evaluate the camera at the current frame
         let t = self.camera_path.frame_t(frame_index);
         let camera = self.tracks.at(t);
 
@@ -221,8 +199,6 @@ impl Session {
 
         self.gpu.queue.submit(Some(encoder.finish()));
 
-        // Without vsync the CPU would otherwise race ahead and the elapsed time
-        // would measure queue submission rather than the render itself
         self.gpu.wait()?;
 
         let frame_time_us = frame_start.elapsed().as_micros() as u64;
@@ -257,13 +233,10 @@ impl Session {
         Ok(())
     }
 
-    /// Write benchmark results to a JSONL file.
     fn write_results(&self, resolution: [u32; 2]) -> Result<PathBuf, Box<dyn Error>> {
-        // Create output directory: bench/results/<git-sha>/
         let output_dir = PathBuf::from("bench/results").join(GIT_SHA);
         fs::create_dir_all(&output_dir)?;
 
-        // Output file: bench/results/<git-sha>/<datetime>-<name>.jsonl
         let filename_timestamp = self.timestamp.format("%Y-%m-%d-%H-%M-%S");
         let output_path = output_dir.join(format!(
             "{}-{}.jsonl",
@@ -272,7 +245,6 @@ impl Session {
         let file = fs::File::create(&output_path)?;
         let mut writer = BufWriter::new(file);
 
-        // Write metadata as first line
         let quality = self.current.def.quality;
         let metadata = BenchmarkMetadata {
             version: 1,
@@ -289,7 +261,6 @@ impl Session {
         serde_json::to_writer(&mut writer, &metadata)?;
         writeln!(writer)?;
 
-        // Write frame records
         for record in &self.frame_records {
             serde_json::to_writer(&mut writer, record)?;
             writeln!(writer)?;
@@ -300,15 +271,11 @@ impl Session {
     }
 }
 
-/// Application for benchmark mode with animated camera path.
 pub struct BenchApp {
-    /// Waiting for the window to exist, after which they move into the session.
     benchmarks: Vec<QueuedBenchmark>,
     timestamp: DateTime<Utc>,
     session: Option<Session>,
     config: Option<wgpu::SurfaceConfiguration>,
-    /// Declared after everything holding a GPU handle. Fields drop in declaration
-    /// order, and the surface has to go before the window it borrows.
     window_surface: Option<WindowSurface>,
     close_requested: bool,
 }
@@ -355,8 +322,6 @@ impl BenchApp {
             format: swapchain_format,
             width: window_size.width,
             height: window_size.height,
-            // Vsync would clamp every frame time to the refresh interval, hiding
-            // any improvement that takes a frame below it
             present_mode: wgpu::PresentMode::AutoNoVsync,
             alpha_mode: wgpu::CompositeAlphaMode::Auto,
             view_formats: vec![],
@@ -386,11 +351,9 @@ impl BenchApp {
             return;
         };
 
-        // When all frames are rendered, write results and advance to next benchmark
         if session.current_done() {
             match session.finish_current([config.width, config.height]) {
                 Ok(true) => {
-                    // Benchmarks may render at different sizes, so resize before the next one
                     let (width, height) = session.size();
                     let _ = window_surface
                         .borrow_window()
@@ -493,9 +456,6 @@ impl ApplicationHandler for BenchApp {
     }
 }
 
-/// Run the benchmarks without a window, drawing each frame into an offscreen
-/// texture at exactly the size its config asks for. Nothing is shown, so the
-/// machine stays usable while it runs.
 fn run_headless(
     benchmarks: Vec<QueuedBenchmark>,
     timestamp: DateTime<Utc>,
@@ -540,7 +500,6 @@ fn queue(scene_path: PathBuf, config_path: &Path) -> Result<QueuedBenchmark, Box
     })
 }
 
-/// Time one scene through one video config.
 pub fn run_bench(
     scene_path: &Path,
     config_path: &Path,
@@ -552,7 +511,6 @@ pub fn run_bench(
     )
 }
 
-/// Time every benchmark listed in the manifest.
 pub fn run_all_benchmarks(headless: bool) -> Result<(), Box<dyn Error>> {
     let manifest = BenchManifest::load(Path::new(config::BENCH_MANIFEST))?;
     let benchmarks = manifest

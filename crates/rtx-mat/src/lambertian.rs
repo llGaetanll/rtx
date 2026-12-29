@@ -19,12 +19,6 @@ pub struct Lambertian {
 }
 
 impl Lambertian {
-    // pub const fn from_color(albedo: Color) -> Self {
-    //     Self {
-    //         tex: SolidTexture::from_color(albedo),
-    //     }
-    // }
-
     pub const fn from_texture(tex: TextureInfo) -> Self {
         Self { tex }
     }

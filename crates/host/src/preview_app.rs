@@ -26,25 +26,12 @@ use crate::scene_data;
 use crate::window_surface::WindowSurface;
 use crate::window_surface::WindowSurfaceBuilder;
 
-/// The preview window fits inside this, keeping the render's aspect ratio. A
-/// render is usually larger than a comfortable window and is never scaled up.
 const MAX_WINDOW: (f64, f64) = (1280.0, 720.0);
 
-/// The preview image fits inside this, keeping the render's aspect ratio.
-///
-/// The window shows the render being worked on rather than a render of its own,
-/// and what it shows is this standing copy that finished tiles are shrunk into.
-/// It is sized for looking at, not for printing, so a render of any size can be
-/// watched in a window without either one constraining the other.
 const MAX_PREVIEW: (f64, f64) = (1600.0, 1600.0);
 
-/// The preview holds averaged color, which the blit to the window then encodes.
-/// It is only ever looked at, so it needs none of the range the render's own
-/// float target does.
 const PREVIEW_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 
-/// A preview image that fits inside [`MAX_PREVIEW`] with the render's aspect
-/// ratio. Never larger than the render itself, which would be inventing detail.
 fn preview_size(width: u32, height: u32) -> (u32, u32) {
     let (max_width, max_height) = MAX_PREVIEW;
     let scale = (max_width / width as f64)
@@ -57,14 +44,7 @@ fn preview_size(width: u32, height: u32) -> (u32, u32) {
     )
 }
 
-/// The standing preview image, and the pipeline that shrinks tiles into it.
-///
-/// The render's own target moves from tile to tile and is emptied each time, so
-/// it is never a picture of the whole image. This is: every tile is copied here
-/// as it finishes and stays, which is what makes the window fill in.
 struct Preview {
-    /// Only the view is ever bound, but the texture it looks into has to outlive
-    /// it, so it is kept here rather than dropped at the end of construction.
     _texture: wgpu::Texture,
     view: wgpu::TextureView,
     pipeline: wgpu::RenderPipeline,
@@ -164,8 +144,6 @@ impl Preview {
         preview
     }
 
-    /// Black out the preview, so the tiles not yet drawn are black rather than
-    /// whatever the texture happened to be allocated over.
     fn clear(&self, gpu: &GpuContext) {
         let mut encoder = gpu
             .device
@@ -191,11 +169,6 @@ impl Preview {
         gpu.queue.submit(Some(encoder.finish()));
     }
 
-    /// Copy what has accumulated in `accumulator` into this tile's place.
-    ///
-    /// Called while the tile is still being worked on as well as when it is
-    /// finished, so the window shows the tile in progress converging rather than
-    /// staying black until it is done.
     fn update_tile(&self, gpu: &GpuContext, accumulator: &Accumulator, image: (u32, u32)) {
         let tile = accumulator.tile();
         let done = accumulator.passes_done();
@@ -213,9 +186,6 @@ impl Preview {
             scale: if done == 0 { 0.0 } else { 1.0 / done as f32 },
         };
 
-        // The accumulator's texture is sized for the largest tile, so a clipped
-        // edge tile is a window onto the top left of it. The shader is told the
-        // tile's real size and reads no further
         let bind_group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("tile_blit"),
             layout: &self.layout,
@@ -238,7 +208,6 @@ impl Preview {
                     view: &self.view,
                     resolve_target: None,
                     ops: wgpu::Operations {
-                        // Every other tile already drawn here has to survive
                         load: wgpu::LoadOp::Load,
                         store: wgpu::StoreOp::Store,
                     },
@@ -262,31 +231,22 @@ impl Preview {
     }
 }
 
-/// Everything that only exists once the window is up and the GPU is chosen.
 struct Ready {
     gpu: GpuContext,
     surface_config: wgpu::SurfaceConfiguration,
     scene: SceneBuffers,
     constants: shared::ShaderConstants,
     accumulator: Accumulator,
-    /// The tiles of the image, and how far through them the render is. The
-    /// accumulator draws one at a time and is emptied between them.
     tiling: Tiling,
     tile: u32,
-    /// The image being built up, which finished tiles are read back into. This is
-    /// what gets saved, and it is the reason the render outlives the window's
-    /// idea of what it can display.
     image: Vec<f32>,
     preview: Preview,
     blit: Blit,
     progress: Progress,
-    /// Declared after everything holding a GPU handle. Fields drop in declaration
-    /// order, and the surface has to go before the window it borrows.
     window_surface: WindowSurface,
 }
 
 impl Ready {
-    /// The tile being drawn, or `None` once every tile is finished.
     fn current_tile(&self) -> Option<crate::gpu::Tile> {
         self.tiling.tiles().nth(self.tile as usize)
     }
@@ -299,8 +259,6 @@ pub struct PreviewApp {
     plan: RenderPlan,
     ready: Option<Ready>,
     saved: bool,
-    /// Set when initialisation fails, so the error is returned rather than only
-    /// logged from inside the event loop.
     error: Option<Box<dyn Error>>,
 }
 
@@ -365,7 +323,6 @@ impl PreviewApp {
         let tiling = Tiling::new(&gpu.device, width, height);
         let accumulator = Accumulator::tiled(&gpu, &tiling)?;
 
-        // The window shows the standing preview, not the tile being worked on
         let preview = Preview::new(&gpu, width, height);
         let blit = Blit::new(&gpu, &preview.view, format);
 
@@ -390,15 +347,12 @@ impl PreviewApp {
         })
     }
 
-    /// True once every tile has had all its passes and been read back.
     fn finished(&self) -> bool {
         self.ready
             .as_ref()
             .is_some_and(|ready| ready.tile >= ready.tiling.tile_count())
     }
 
-    /// Draw one more pass of the tile being worked on, show it, and move on to
-    /// the next tile once this one has had all of them.
     fn render_pass(&mut self) -> Result<(), Box<dyn Error>> {
         let Some(ready) = self.ready.as_mut() else {
             return Ok(());
@@ -408,8 +362,6 @@ impl PreviewApp {
             return Ok(());
         };
 
-        // Starting a tile is deferred to its first pass, so the accumulator is
-        // pointed at it here rather than when the tile before it finished
         if ready.accumulator.tile() != tile {
             ready.accumulator.start_tile(tile);
         }
@@ -429,14 +381,10 @@ impl PreviewApp {
         let done = ready.accumulator.passes_done();
         ready.progress.log_pass(done);
 
-        // Counted before the tile is retired, so that finishing a tile does not
-        // count its passes once here and again as a completed tile
         let total = ready.tiling.tile_count() * self.plan.passes;
         let so_far = ready.tile * self.plan.passes + done;
 
         if done >= self.plan.passes {
-            // The tile is finished, so it joins the picture and the accumulator
-            // is free to be emptied for the next one
             ready.accumulator.read_into(&ready.gpu, &mut ready.image)?;
             ready.tile += 1;
             ready.progress.next_tile();
@@ -451,7 +399,6 @@ impl PreviewApp {
         Ok(())
     }
 
-    /// Show what has accumulated so far.
     fn present(&mut self) {
         let Some(ready) = self.ready.as_ref() else {
             return;
@@ -470,8 +417,6 @@ impl PreviewApp {
             .create_view(&wgpu::TextureViewDescriptor::default());
 
         let constants = shared::BlitConstants {
-            // What is being blitted is the preview, not the render. The tiles
-            // were averaged on their way in, so there is nothing left to scale
             image_width: ready.preview.width,
             image_height: ready.preview.height,
             surface_width: ready.surface_config.width,
@@ -493,12 +438,6 @@ impl PreviewApp {
         frame.present();
     }
 
-    /// Write the finished image out.
-    ///
-    /// Only a render that got through every tile is a picture. One stopped early
-    /// has tiles that were never drawn, and saving it would mean writing a file
-    /// with blank rectangles in it and calling that a render, so closing the
-    /// window before the end throws the work away instead.
     fn save(&mut self) {
         if self.saved || !self.finished() {
             return;
@@ -575,7 +514,6 @@ impl ApplicationHandler for PreviewApp {
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         if self.finished() {
-            // The picture is done, so the window is only waiting to be closed
             self.save();
             event_loop.set_control_flow(ControlFlow::Wait);
             return;
@@ -598,7 +536,6 @@ impl ApplicationHandler for PreviewApp {
     }
 }
 
-/// A window that fits the render's aspect ratio inside [`MAX_WINDOW`].
 fn window_size(width: u32, height: u32) -> LogicalSize<f64> {
     let (max_width, max_height) = MAX_WINDOW;
     let scale = (max_width / width as f64)
@@ -608,7 +545,6 @@ fn window_size(width: u32, height: u32) -> LogicalSize<f64> {
     LogicalSize::new(width as f64 * scale, height as f64 * scale)
 }
 
-/// Render in a window, showing the image as it accumulates.
 pub fn run_preview(
     name: String,
     scene_path: PathBuf,

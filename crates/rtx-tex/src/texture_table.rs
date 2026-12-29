@@ -7,10 +7,6 @@ use rtx_prim::Point3;
 use crate::SolidTexture;
 use crate::Texture;
 
-/// Discriminants for `TextureInfo::kind`.
-///
-/// Plain integers rather than an enum: this type is uploaded to the GPU, and only
-/// types where every bit pattern is valid can be reinterpreted as bytes.
 pub mod texture_kind {
     pub const SOLID: u32 = 0;
 }
@@ -31,8 +27,6 @@ impl TextureInfo {
     }
 }
 
-/// Every texture in a scene, grouped by kind. The host builds these and uploads
-/// them; the shader only reads them.
 #[derive(Default)]
 pub struct TextureTable<'a> {
     pub solids: &'a [SolidTexture],

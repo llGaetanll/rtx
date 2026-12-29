@@ -1,6 +1,3 @@
-# A single glass sphere resting on a large diffuse one, for looking closely at
-# what refraction does.
-
 background = [0.7, 0.8, 1.0]
 
 [materials.blue]

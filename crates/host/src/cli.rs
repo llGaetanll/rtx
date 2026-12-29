@@ -13,9 +13,6 @@ pub struct Cli {
     pub command: Commands,
 }
 
-/// The two files every render needs: what exists, and how it is looked at. Both
-/// are paths, so a scene and a config are ordinary files that can live anywhere
-/// rather than names resolved against a directory the program knows about.
 #[derive(Args)]
 pub struct Files {
     /// Path to a scene TOML file
@@ -31,8 +28,6 @@ pub struct Files {
 pub enum Commands {
     /// Open a window and fly around a scene
     Live {
-        /// The image config's camera is the starting view; the sample count and
-        /// window size are live mode's own.
         #[command(flatten)]
         files: Files,
     },

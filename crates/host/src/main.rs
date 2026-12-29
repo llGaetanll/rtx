@@ -64,7 +64,6 @@ fn main() -> Result<(), Box<dyn Error>> {
             config: Some(config),
             headless,
         } => bench_app::run_bench(&scene, &config, headless),
-        // Clap rejects one without the other, so nothing else is left
         Commands::Bench { headless, .. } => bench_app::run_all_benchmarks(headless),
         Commands::Chart => run_chart(),
         Commands::Stats => stats::run_stats(),

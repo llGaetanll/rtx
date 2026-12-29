@@ -1,13 +1,3 @@
-//! The configs that say what to do with a scene.
-//!
-//! A scene says what exists; a config says where it is viewed from and what is
-//! produced. An image is a still from a fixed camera, a video is the same thing
-//! with a camera that moves, so the two share a shape and are told apart by the
-//! `type` at the top of the file.
-//!
-//! A config names no scene. Which scene it is pointed at is a command line
-//! argument, so any camera can be aimed at any scene without editing a file.
-
 use std::error::Error;
 use std::fs;
 use std::path::Path;
@@ -18,17 +8,10 @@ use rtx_bench::CameraPath;
 use rtx_bench::CatmullRomSpline;
 use serde::Deserialize;
 
-/// The benchmarks `bench` runs when it is given no files of its own. A
-/// benchmark is a scene paired with a video config, and the pairing has to be
-/// written down somewhere; this is that place.
 pub const BENCH_MANIFEST: &str = "bench.toml";
 
-/// Control points a Catmull-Rom spline needs before it describes a curve. The
-/// first and last only set the tangents at the ends, so four points is the
-/// smallest path that goes anywhere.
 const MIN_KEYFRAMES: usize = 4;
 
-/// Read and parse a TOML file, saying which file was at fault when it fails.
 fn read<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, Box<dyn Error>> {
     let contents = fs::read_to_string(path)
         .map_err(|e| format!("Failed to read {}: {}", path.display(), e))?;
@@ -37,8 +20,6 @@ fn read<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, Box<dyn Error>
         .map_err(|e| format!("Failed to parse {}: {}", path.display(), e).into())
 }
 
-/// What a config is called in a log line or an output file name: its file name
-/// without the extension.
 pub fn name_of(path: &Path) -> String {
     path.file_stem()
         .unwrap_or_default()
@@ -46,7 +27,6 @@ pub fn name_of(path: &Path) -> String {
         .into_owned()
 }
 
-/// One entry of the bench manifest: the two files a benchmark run needs.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BenchEntry {
@@ -54,7 +34,6 @@ pub struct BenchEntry {
     pub config: PathBuf,
 }
 
-/// `bench.toml`, the list of benchmarks that a bare `bench` runs.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BenchManifest {
@@ -73,8 +52,6 @@ impl BenchManifest {
     }
 }
 
-/// The `type` at the top of a config. It is written down rather than inferred
-/// from the directory so a file says what it is on its own.
 #[derive(Deserialize, PartialEq, Eq, Debug)]
 #[serde(rename_all = "snake_case")]
 pub enum ConfigType {
@@ -82,7 +59,6 @@ pub enum ConfigType {
     Video,
 }
 
-/// A still image: one scene, one camera, one file out.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ImageConfig {
@@ -91,14 +67,10 @@ pub struct ImageConfig {
     pub camera: Camera,
     pub quality: Quality,
     pub output: Output,
-    /// Optional, since most configs are written for `render` and a window has
-    /// sensible settings of its own to fall back on.
     #[serde(default)]
     pub live: Live,
 }
 
-/// Every setting is explicit. The shader has no camera defaults of its own to
-/// fall back on: the host supplies all of them on every draw.
 #[derive(Deserialize, Clone, Copy)]
 #[serde(deny_unknown_fields)]
 pub struct Camera {
@@ -117,29 +89,13 @@ pub struct Quality {
     pub bounces: u32,
 }
 
-/// How `live` draws a config, which is a different trade from `render`'s: a
-/// window has to stay responsive, so each frame traces only a few samples and a
-/// still view is refined by adding frames together rather than by tracing more
-/// per frame.
-///
-/// Every field falls back to its default on its own, so a section only has to
-/// name what it changes.
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct Live {
-    /// Rays per pixel in each frame, not in the picture as a whole. With
-    /// `accumulate` on, a still view gathers this many more every frame.
     pub samples: u32,
     pub bounces: u32,
-    /// Sum frames while the camera is still. Off, every frame stands alone at
-    /// `samples`, which is how `live` used to behave.
     pub accumulate: bool,
-    /// Stop refining a still view once it has this many samples per pixel, and
-    /// leave the GPU idle until the camera moves. `0` never stops.
     pub max_samples: u32,
-    /// Fraction of the window's resolution to trace at while the camera moves,
-    /// stretched to fill the window. A moving view is thrown away every frame
-    /// anyway, so it can afford to be coarse. `1` always traces at full size.
     pub moving_scale: f32,
 }
 
@@ -171,8 +127,6 @@ pub struct Output {
     pub height: u32,
 }
 
-/// A moving camera looking at a scene. `bench` records how long its frames take
-/// rather than keeping them; rendering them out is not implemented yet.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct VideoConfig {
@@ -183,10 +137,6 @@ pub struct VideoConfig {
     pub output: VideoOutput,
 }
 
-/// The same camera as an image's, except that any of its fields may be a list of
-/// keyframes instead of a single value. There is one camera section either way:
-/// a still and a fly-through differ in what the fields hold, not in where they
-/// are written.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct VideoCamera {
@@ -198,8 +148,6 @@ pub struct VideoCamera {
     pub focus_dist: Animated<f32>,
 }
 
-/// `frames` sits with the width and height because it is a property of what is
-/// produced, not of the camera that produces it.
 #[derive(Deserialize, Clone, Copy)]
 #[serde(deny_unknown_fields)]
 pub struct VideoOutput {
@@ -208,8 +156,6 @@ pub struct VideoOutput {
     pub frames: u32,
 }
 
-/// A camera setting over the length of a video: either held for the whole path
-/// or interpolated through a list of keyframes.
 #[derive(Deserialize)]
 #[serde(untagged)]
 pub enum Animated<T> {
@@ -227,8 +173,6 @@ impl Animated<[f32; 3]> {
 }
 
 impl Animated<f32> {
-    /// A scalar rides the same spline as a position, in the x component. One
-    /// interpolation is easier to trust than two that have to agree.
     fn points(&self) -> Vec<Vec3> {
         match self {
             Self::Fixed(v) => vec![Vec3::new(*v, 0.0, 0.0); MIN_KEYFRAMES],
@@ -246,7 +190,6 @@ impl<T> Animated<T> {
     }
 }
 
-/// Every camera setting of a video as a curve, ready to be sampled per frame.
 pub struct CameraTracks {
     position: CatmullRomSpline,
     look_at: CatmullRomSpline,
@@ -257,7 +200,6 @@ pub struct CameraTracks {
 }
 
 impl CameraTracks {
-    /// The camera at a point in the path, with `t` in 0..=1.
     pub fn at(&self, t: f32) -> Camera {
         Camera {
             position: self.position.evaluate(t).into(),
@@ -282,13 +224,10 @@ impl VideoCamera {
         }
     }
 
-    /// The position and look-at path, which is what a benchmark result records
-    /// of the camera.
     pub fn path(&self, frames: u32) -> CameraPath {
         CameraPath::new(self.position.points(), self.look_at.points(), frames)
     }
 
-    /// Every field with the number of keyframes it was given, for validation.
     fn tracks_with_names(&self) -> [(&'static str, usize); 6] {
         [
             ("position", self.position.keyframes()),
@@ -302,7 +241,6 @@ impl VideoCamera {
 }
 
 impl VideoConfig {
-    /// Load a video config from `path`.
     pub fn load(path: &Path) -> Result<Self, Box<dyn Error>> {
         let config: Self = read(path)?;
         config.validate(&name_of(path))?;
@@ -330,8 +268,6 @@ impl VideoConfig {
         self.check_camera(name)
     }
 
-    /// Every animated field has to describe a curve. A single value does so by
-    /// standing still, but a list has to be long enough for the spline.
     fn check_camera(&self, name: &str) -> Result<(), Box<dyn Error>> {
         for (field, keyframes) in self.camera.tracks_with_names() {
             if keyframes < MIN_KEYFRAMES {
@@ -348,16 +284,12 @@ impl VideoConfig {
 }
 
 impl Camera {
-    /// Direction from the camera position to its target.
     pub fn direction(&self) -> [f32; 3] {
         let (p, t) = (self.position, self.look_at);
 
         [t[0] - p[0], t[1] - p[1], t[2] - p[2]]
     }
 
-    /// Push constants for this camera. The caller owns the resolution and the
-    /// quality because those differ between a window, a grid tile and a render
-    /// pass looking at the same thing.
     pub fn constants(
         &self,
         width: u32,
@@ -368,7 +300,6 @@ impl Camera {
         shared::ShaderConstants {
             width,
             height,
-            // Whole image by default. The accumulator overrides these per tile
             tile_x: 0,
             tile_y: 0,
             time: 0.0,
@@ -390,7 +321,6 @@ impl Camera {
 }
 
 impl ImageConfig {
-    /// Load an image config from `path`.
     pub fn load(path: &Path) -> Result<Self, Box<dyn Error>> {
         let config: Self = read(path)?;
         config.validate(&name_of(path))?;
@@ -417,7 +347,6 @@ impl ImageConfig {
         if self.live.bounces < 1 {
             return Err(format!("Image {name} needs at least 1 live bounce").into());
         }
-        // Written so NaN fails it too
         if !(self.live.moving_scale > 0.0 && self.live.moving_scale <= 1.0) {
             return Err(format!(
                 "Image {name} needs a live moving_scale above 0 and at most 1, not {}",
@@ -435,8 +364,6 @@ mod tests {
     use super::*;
     use crate::scene_data;
 
-    /// Configs are data, so a typo in one is only found by reading it. The paths
-    /// are absolute because tests run from the crate directory.
     const IMAGES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../configs/image");
     const VIDEOS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../configs/video");
 
@@ -461,8 +388,6 @@ mod tests {
         }
     }
 
-    /// The manifest is the one place a scene and a config are paired, so a path
-    /// that has gone stale in it is only found by looking.
     #[test]
     fn the_bench_manifest_points_at_files_that_exist() {
         let root = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
@@ -477,8 +402,6 @@ mod tests {
         }
     }
 
-    /// Pointing `render` at a video should say so rather than fail on a missing
-    /// field.
     #[test]
     fn a_video_is_not_an_image() {
         let source = r#"
@@ -519,7 +442,6 @@ mod tests {
         height = 300
     "#;
 
-    /// Most configs are written for `render` and say nothing about a window.
     #[test]
     fn live_settings_default_when_absent() {
         let config: ImageConfig = toml::from_str(IMAGE_WITHOUT_LIVE).unwrap();
@@ -527,7 +449,6 @@ mod tests {
         assert_eq!(config.live, Live::default());
     }
 
-    /// A section only names what it changes; the rest keep their defaults.
     #[test]
     fn live_settings_default_field_by_field() {
         let source = format!("{IMAGE_WITHOUT_LIVE}\n[live]\nsamples = 4\naccumulate = false\n");
@@ -543,8 +464,6 @@ mod tests {
         );
     }
 
-    /// The cap is opt in: a still view refines forever unless a config says
-    /// otherwise.
     #[test]
     fn the_sample_cap_is_off_unless_set() {
         assert_eq!(Live::default().max_samples, 0);
@@ -555,7 +474,6 @@ mod tests {
         assert_eq!(config.live.max_samples, 4096);
     }
 
-    /// Full resolution while moving unless a config asks otherwise.
     #[test]
     fn moving_scale_is_off_unless_set() {
         assert_eq!(Live::default().moving_scale, 1.0);
@@ -567,8 +485,6 @@ mod tests {
         config.validate("half").unwrap();
     }
 
-    /// Zero would trace nothing, and above one would trace more than the window
-    /// shows.
     #[test]
     fn moving_scale_out_of_range_is_rejected() {
         for scale in ["0.0", "-0.5", "1.5", "nan"] {
@@ -629,8 +545,6 @@ mod tests {
         toml::from_str(&source).unwrap()
     }
 
-    /// A field given one value is held for the whole path, which is the only
-    /// thing that lets a fixed look-at share a section with a moving position.
     #[test]
     fn a_fixed_field_does_not_move() {
         let tracks = camera("[7.0, 8.0, 9.0]").tracks();
@@ -641,8 +555,6 @@ mod tests {
         }
     }
 
-    /// The path runs through the middle keyframes; the outer two only set the
-    /// tangents at the ends.
     #[test]
     fn keyframes_are_interpolated_across_the_path() {
         let tracks =

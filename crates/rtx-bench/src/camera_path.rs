@@ -4,10 +4,6 @@ use serde::Serialize;
 
 use crate::spline::CatmullRomSpline;
 
-/// A camera path defined by position and look-at splines.
-///
-/// Interpolates camera position and look-at target along Catmull-Rom splines,
-/// allowing smooth camera motion through a scene.
 #[derive(Serialize, Deserialize, Clone)]
 pub struct CameraPath {
     position: CatmullRomSpline,
@@ -15,24 +11,16 @@ pub struct CameraPath {
     frame_count: u32,
 }
 
-/// The result of evaluating a camera path at a point in time.
 pub struct CameraFrame {
-    /// Camera position in world space.
     pub position: Vec3,
-    /// Point the camera is looking at in world space.
     pub look_at: Vec3,
 }
 
 impl CameraFrame {
-    /// Compute the camera's forward direction (normalized).
     pub fn direction(&self) -> Vec3 {
         (self.look_at - self.position).normalize()
     }
 
-    /// Compute the camera's up vector, given a world up reference.
-    ///
-    /// Uses the standard camera basis construction: right = forward × world_up,
-    /// then up = right × forward. This ensures up is perpendicular to forward.
     pub fn up(&self, world_up: Vec3) -> Vec3 {
         let forward = self.direction();
         let right = forward.cross(world_up).normalize();
@@ -41,10 +29,6 @@ impl CameraFrame {
 }
 
 impl CameraPath {
-    /// Create a new camera path from position and look-at control points.
-    ///
-    /// Both splines must have at least 4 control points.
-    /// Frame count must be at least 1.
     pub fn new(position_points: Vec<Vec3>, look_at_points: Vec<Vec3>, frame_count: u32) -> Self {
         Self {
             position: CatmullRomSpline::new(position_points),
@@ -53,15 +37,10 @@ impl CameraPath {
         }
     }
 
-    /// Number of frames in this camera path.
     pub fn frame_count(&self) -> u32 {
         self.frame_count
     }
 
-    /// Evaluate the camera path at a specific frame.
-    ///
-    /// Returns the camera position and look-at target for that frame.
-    /// Frame indices outside [0, frame_count-1] are clamped.
     pub fn evaluate_frame(&self, frame: u32) -> CameraFrame {
         let t = if self.frame_count <= 1 {
             0.0
@@ -74,7 +53,6 @@ impl CameraPath {
         }
     }
 
-    /// Compute the normalized t value for a given frame index.
     pub fn frame_t(&self, frame: u32) -> f32 {
         if self.frame_count <= 1 {
             0.0
@@ -137,7 +115,6 @@ mod tests {
         ];
         let path = CameraPath::new(position_points, look_at_points, 100);
 
-        // Last frame is frame_count - 1
         let frame = path.evaluate_frame(99);
         assert!(
             approx_eq(frame.position, Vec3::new(0.0, 0.0, 10.0), 1e-6),
@@ -165,10 +142,8 @@ mod tests {
             Vec3::new(0.0, 2.0, 0.0),
             Vec3::new(0.0, 3.0, 0.0),
         ];
-        // Use odd frame count so middle frame is exactly at t=0.5
         let path = CameraPath::new(position_points, look_at_points, 101);
 
-        // Frame 50 out of 101 frames (0-100) gives t = 50/100 = 0.5
         let frame = path.evaluate_frame(50);
         assert!(
             approx_eq(frame.position, Vec3::new(0.0, 0.0, 7.5), 1e-6),
@@ -219,7 +194,6 @@ mod tests {
         let path = CameraPath::new(position_points, look_at_points, 50);
 
         let at_start = path.evaluate_frame(0);
-        // Frame index past end should clamp
         let at_end = path.evaluate_frame(49);
         let past_end = path.evaluate_frame(100);
         assert!(
@@ -227,7 +201,6 @@ mod tests {
             "Frame past end should clamp to last frame"
         );
 
-        // Verify start and end are different
         assert!(
             !approx_eq(at_start.position, at_end.position, 1e-6),
             "Start and end should be different positions"
@@ -273,7 +246,6 @@ mod tests {
         ];
         let path = CameraPath::new(position_points, look_at_points, 1);
 
-        // Single frame should always give t=0
         assert!((path.frame_t(0) - 0.0).abs() < 1e-6);
     }
 }

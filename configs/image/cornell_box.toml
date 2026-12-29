@@ -1,12 +1,3 @@
-# The reference scene: a closed room lit only by its ceiling panel. Slow to
-# converge because every ray has to find that one small light.
-#
-# The image is A1 paper in portrait, 594 by 841, and the camera is placed so the
-# front opening of the room lands exactly on the four edges of the image. With a
-# 40 degree vertical field of view that fixes the distance: the room is 785.7828
-# tall, so the camera sits (785.7828 / 2) / tan(20 degrees) = 1079.46 in front of
-# the opening plane at z = 0, aimed at its centre.
-
 type = "image"
 
 [camera]
@@ -21,9 +12,6 @@ focus_dist = 1079.4603
 samples = 100
 bounces = 20
 
-# What `live` traces instead. A window has to keep up with the mouse, so each
-# frame is only a couple of samples, and a still view keeps adding frames to what
-# it already has until the camera moves again.
 [live]
 samples = 2
 bounces = 10

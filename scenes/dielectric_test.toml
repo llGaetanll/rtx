@@ -1,6 +1,3 @@
-# A diffuse sphere beside a glass one, to check refraction and total internal
-# reflection.
-
 background = [0.7, 0.8, 1.0]
 
 [materials.ground]

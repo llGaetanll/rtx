@@ -14,10 +14,6 @@ use crate::Lambertian;
 use crate::Material;
 use crate::Metal;
 
-/// Discriminants for `MaterialInfo::kind`.
-///
-/// Plain integers rather than an enum: this type is uploaded to the GPU, and only
-/// types where every bit pattern is valid can be reinterpreted as bytes.
 pub mod material_kind {
     pub const LAMBERTIAN: u32 = 0;
     pub const METAL: u32 = 1;
@@ -62,8 +58,6 @@ impl MaterialInfo {
     }
 }
 
-/// Every material in a scene, grouped by kind. The host builds these and uploads
-/// them; the shader only reads them.
 #[derive(Default)]
 pub struct MaterialTable<'a> {
     pub lambertians: &'a [Lambertian],
@@ -104,8 +98,6 @@ impl Material for MaterialTable<'_> {
                 scattered,
                 attenuation,
             ),
-            // Diffuse lights don't scatter, they only emit. The kind is a plain
-            // integer read from a buffer, so an unknown one lands here too
             _ => false,
         }
     }
@@ -114,8 +106,6 @@ impl Material for MaterialTable<'_> {
         match rec.mat.kind {
             material_kind::METAL => self.metals[rec.mat.index as usize].is_specular(rec),
             material_kind::DIELECTRIC => self.dielectrics[rec.mat.index as usize].is_specular(rec),
-            // Lambertian scatters over a whole hemisphere, and a light is never
-            // asked. An unknown kind read from a buffer lands here too
             _ => false,
         }
     }

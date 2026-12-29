@@ -1,13 +1,5 @@
-//! Putting an accumulated float image on screen.
-//!
-//! Both windows hold their picture in a float texture that is summed or averaged
-//! into over many passes, and neither can hand that straight to the swapchain.
-//! This draws it over the window instead, scaled to fit and encoded by the
-//! surface on the way out.
-
 use crate::gpu::GpuContext;
 
-/// The pipeline that puts the accumulated image on screen.
 pub struct Blit {
     pipeline: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
@@ -28,8 +20,6 @@ impl Blit {
                     binding: 0,
                     visibility: wgpu::ShaderStages::FRAGMENT,
                     ty: wgpu::BindingType::Texture {
-                        // A 32 bit float texture cannot be filtered, so the
-                        // shader reads texels directly and needs no sampler
                         sample_type: wgpu::TextureSampleType::Float { filterable: false },
                         view_dimension: wgpu::TextureViewDimension::D2,
                         multisampled: false,
@@ -89,8 +79,6 @@ impl Blit {
         }
     }
 
-    /// Show a different image, such as one reallocated for a resized window,
-    /// without building the pipeline again.
     pub fn rebind(&mut self, gpu: &GpuContext, accumulated: &wgpu::TextureView) {
         self.bind_group = Self::bind_group(gpu, &self.layout, accumulated);
     }
@@ -110,8 +98,6 @@ impl Blit {
         })
     }
 
-    /// Record drawing the image over the whole of `target`. The margin the
-    /// image does not cover is cleared to black.
     pub fn draw(
         &self,
         encoder: &mut wgpu::CommandEncoder,
@@ -144,12 +130,6 @@ impl Blit {
     }
 }
 
-/// The swapchain format to blit into.
-///
-/// The blit shader writes linear color and lets the surface encode it, the same
-/// transfer the offscreen render path gets from its sRGB target. Taking whatever
-/// format the driver lists first would skip that on some drivers and show the
-/// image too dark.
 pub fn surface_format(surface: &wgpu::Surface<'_>, adapter: &wgpu::Adapter) -> wgpu::TextureFormat {
     let capabilities = surface.get_capabilities(adapter);
     let format = capabilities

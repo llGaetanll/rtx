@@ -11,19 +11,8 @@ use svg::node::element::Text;
 
 use crate::BenchmarkData;
 
-/// Base hues for benchmarks (HSL hue values 0-360).
-const BASE_HUES: &[f64] = &[
-    210.0, // blue
-    120.0, // green
-    30.0,  // orange
-    280.0, // purple
-    0.0,   // red
-    180.0, // cyan
-    330.0, // pink
-    60.0,  // yellow
-];
+const BASE_HUES: &[f64] = &[210.0, 120.0, 30.0, 280.0, 0.0, 180.0, 330.0, 60.0];
 
-/// Chart dimensions and layout.
 const CHART_WIDTH: f64 = 500.0;
 const CHART_HEIGHT: f64 = 250.0;
 const CHART_PADDING_LEFT: f64 = 40.0;
@@ -34,12 +23,10 @@ const CHART_SPACING: f64 = 40.0;
 const LEGEND_WIDTH: f64 = 70.0;
 const LEGEND_LINE_HEIGHT: f64 = 20.0;
 
-/// Lightness range for color shades (oldest to newest).
-const LIGHTNESS_MIN: f64 = 35.0; // darkest (newest)
-const LIGHTNESS_MAX: f64 = 70.0; // lightest (oldest)
+const LIGHTNESS_MIN: f64 = 35.0;
+const LIGHTNESS_MAX: f64 = 70.0;
 const SATURATION: f64 = 60.0;
 
-/// Convert HSL to RGB hex string.
 fn hsl_to_hex(h: f64, s: f64, l: f64) -> String {
     let s = s / 100.0;
     let l = l / 100.0;
@@ -69,7 +56,6 @@ fn hsl_to_hex(h: f64, s: f64, l: f64) -> String {
     format!("#{r:02x}{g:02x}{b:02x}")
 }
 
-/// Generate colors for a series of runs, from lightest (oldest) to darkest (newest).
 fn generate_shade_colors(base_hue: f64, count: usize) -> Vec<String> {
     if count == 0 {
         return vec![];
@@ -80,7 +66,6 @@ fn generate_shade_colors(base_hue: f64, count: usize) -> Vec<String> {
 
     (0..count)
         .map(|i| {
-            // i=0 is oldest (lightest), i=count-1 is newest (darkest)
             let t = i as f64 / (count - 1) as f64;
             let lightness = LIGHTNESS_MAX - t * (LIGHTNESS_MAX - LIGHTNESS_MIN);
             hsl_to_hex(base_hue, SATURATION, lightness)
@@ -88,7 +73,6 @@ fn generate_shade_colors(base_hue: f64, count: usize) -> Vec<String> {
         .collect()
 }
 
-/// Generate an SVG group for a single benchmark chart.
 fn generate_benchmark_chart(
     benchmark: &BenchmarkData,
     base_hue: f64,
@@ -104,7 +88,6 @@ fn generate_benchmark_chart(
         return group;
     }
 
-    // Use global max_time for y-axis scaling (unified across all charts)
     let max_time = global_max_time;
 
     let max_frame = runs
@@ -114,7 +97,6 @@ fn generate_benchmark_chart(
         .max()
         .unwrap_or(1);
 
-    // Check we have frames
     let has_frames = runs.iter().any(|r| !r.frames.is_empty());
     if !has_frames {
         return group;
@@ -125,7 +107,6 @@ fn generate_benchmark_chart(
     let plot_x = x_offset + CHART_PADDING_LEFT;
     let plot_y = y_offset + CHART_PADDING_TOP;
 
-    // Create clip path for the plot area
     let clip_rect = Rectangle::new()
         .set("x", plot_x)
         .set("y", plot_y)
@@ -137,7 +118,6 @@ fn generate_benchmark_chart(
     let defs = Definitions::new().add(clip_path);
     group = group.add(defs);
 
-    // Determine units and scale factor for display
     let (unit, scale) = if max_time >= 1_000_000 {
         ("s", 1_000_000.0)
     } else if max_time >= 1_000 {
@@ -148,7 +128,6 @@ fn generate_benchmark_chart(
 
     let max_time_scaled = max_time as f64 / scale;
 
-    // Chart title
     let title = Text::new(benchmark.name.as_str())
         .set("id", format!("title-{chart_id}"))
         .set("data-base-name", benchmark.name.as_str())
@@ -160,7 +139,6 @@ fn generate_benchmark_chart(
         .set("font-weight", "bold");
     group = group.add(title);
 
-    // Empty group for ticks - will be populated by JavaScript
     let ticks_group = Group::new()
         .set("id", format!("ticks-{chart_id}"))
         .set("data-plot-x", plot_x)
@@ -169,7 +147,6 @@ fn generate_benchmark_chart(
         .set("data-plot-height", plot_height);
     group = group.add(ticks_group);
 
-    // X axis
     let x_axis = Line::new()
         .set("x1", plot_x)
         .set("y1", plot_y + plot_height)
@@ -179,7 +156,6 @@ fn generate_benchmark_chart(
         .set("stroke-width", 1);
     group = group.add(x_axis);
 
-    // Y axis
     let y_axis = Line::new()
         .set("x1", plot_x)
         .set("y1", plot_y)
@@ -189,7 +165,6 @@ fn generate_benchmark_chart(
         .set("stroke-width", 1);
     group = group.add(y_axis);
 
-    // X axis label (aligned left)
     let x_label = Text::new("frame")
         .set("x", plot_x)
         .set("y", plot_y + plot_height + 32.0)
@@ -200,7 +175,6 @@ fn generate_benchmark_chart(
         .set("fill", "#000");
     group = group.add(x_label);
 
-    // Y axis label (rotated, aligned bottom)
     let y_label = Text::new(unit)
         .set("x", x_offset + 8.0)
         .set("y", plot_y + plot_height)
@@ -215,11 +189,8 @@ fn generate_benchmark_chart(
         );
     group = group.add(y_label);
 
-    // Generate colors (oldest=lightest to newest=darkest)
     let colors = generate_shade_colors(base_hue, runs.len());
 
-    // Create a group for all data lines with clip path applied
-    // Store plot bounds as data attributes for zoom calculations
     let mut lines_group = Group::new()
         .set("id", format!("lines-{chart_id}"))
         .set("clip-path", format!("url(#clip-{chart_id})"))
@@ -232,7 +203,6 @@ fn generate_benchmark_chart(
         .set("data-min-time", 0.0)
         .set("data-max-time", max_time_scaled);
 
-    // Draw data lines (oldest first so newest renders on top)
     for (i, run) in runs.iter().enumerate() {
         let color = &colors[i];
         let line_id = format!("line-{}-{}", chart_id, run.sha);
@@ -241,8 +211,6 @@ fn generate_benchmark_chart(
             continue;
         }
 
-        // Store original data as JSON for zoom recalculation
-        // Format: [frame_number, time_scaled]
         let data_points: Vec<(u32, f64)> = run
             .frames
             .iter()
@@ -250,7 +218,6 @@ fn generate_benchmark_chart(
             .collect();
         let data_json = serde_json::to_string(&data_points).unwrap_or_default();
 
-        // Use frame number for x-axis, time_us for y-axis
         let points: Vec<(f64, f64)> = run
             .frames
             .iter()
@@ -280,7 +247,6 @@ fn generate_benchmark_chart(
     }
     group = group.add(lines_group);
 
-    // Selection rectangle (hidden by default)
     let selection_rect = Rectangle::new()
         .set("id", format!("selection-{chart_id}"))
         .set("class", "selection-rect")
@@ -293,7 +259,6 @@ fn generate_benchmark_chart(
         .set("visibility", "hidden");
     group = group.add(selection_rect);
 
-    // Cursor line (vertical line that follows mouse, snaps to frames)
     let cursor_line = Line::new()
         .set("id", format!("cursor-line-{chart_id}"))
         .set("class", "cursor-line")
@@ -306,13 +271,11 @@ fn generate_benchmark_chart(
         .set("visibility", "hidden");
     group = group.add(cursor_line);
 
-    // Cursor markers group (circles at line intersections)
     let cursor_markers = Group::new()
         .set("id", format!("cursor-markers-{chart_id}"))
         .set("class", "cursor-markers");
     group = group.add(cursor_markers);
 
-    // Cursor frame label (shows current frame number below x-axis)
     let cursor_frame_label = Text::new("")
         .set("id", format!("cursor-frame-{chart_id}"))
         .set("class", "cursor-frame-label")
@@ -324,17 +287,14 @@ fn generate_benchmark_chart(
         .set("visibility", "hidden");
     group = group.add(cursor_frame_label);
 
-    // Cursor values group (list of values that follows cursor)
     let cursor_values = Group::new()
         .set("id", format!("cursor-values-{chart_id}"))
         .set("class", "cursor-values");
     group = group.add(cursor_values);
 
-    // Draw legend (newest first at top, matching visual prominence)
     let legend_x = plot_x + plot_width + 15.0;
     let legend_y = plot_y;
 
-    // Reset zoom button (above legend, aligned with SHA text)
     let reset_btn = Text::new("[reset zoom]")
         .set("id", format!("reset-{chart_id}"))
         .set("class", "reset-zoom")
@@ -348,13 +308,12 @@ fn generate_benchmark_chart(
     group = group.add(reset_btn);
 
     for (i, run) in runs.iter().rev().enumerate() {
-        let color_idx = runs.len() - 1 - i; // Map back to color index
+        let color_idx = runs.len() - 1 - i;
         let color = &colors[color_idx];
         let y = legend_y + (i as f64) * LEGEND_LINE_HEIGHT;
         let line_id = format!("line-{}-{}", chart_id, run.sha);
         let swatch_id = format!("swatch-{}-{}", chart_id, run.sha);
 
-        // Color swatch (not clickable)
         let swatch = Rectangle::new()
             .set("id", swatch_id.clone())
             .set("x", legend_x)
@@ -366,7 +325,6 @@ fn generate_benchmark_chart(
             .set("stroke-width", 2);
         group = group.add(swatch);
 
-        // SHA label (clickable)
         let label = Text::new(run.sha.as_str())
             .set("class", "legend-item")
             .set("data-line-id", line_id)
@@ -379,7 +337,6 @@ fn generate_benchmark_chart(
         group = group.add(label);
     }
 
-    // Add an invisible rectangle over the plot area to capture mouse events for zoom
     let plot_area = Rectangle::new()
         .set("class", "plot-area")
         .set("data-chart-id", chart_id.as_str())
@@ -393,22 +350,15 @@ fn generate_benchmark_chart(
     group
 }
 
-/// CSS for interactive elements.
 const CHART_CSS: &str = include_str!("../static/chart.css");
 
-/// JavaScript for toggle, zoom, and tick functionality.
 const CHART_JS: &str = include_str!("../static/chart.js");
 
-/// Generate a complete SVG with charts for all benchmarks.
-///
-/// Takes the output of `load_all_benchmarks`: a list of BenchmarkData.
 pub fn generate_svg(benchmarks: &[BenchmarkData]) -> String {
-    // Calculate total dimensions (charts laid out horizontally)
     let chart_total_width = CHART_WIDTH + LEGEND_WIDTH;
     let total_width = benchmarks.len() as f64 * (chart_total_width + CHART_SPACING);
     let total_height = CHART_HEIGHT;
 
-    // Find global max time across all benchmarks for unified y-axis scale
     let global_max_time = benchmarks
         .iter()
         .flat_map(|b| b.runs.iter())
@@ -417,22 +367,18 @@ pub fn generate_svg(benchmarks: &[BenchmarkData]) -> String {
         .max()
         .unwrap_or(1);
 
-    // Create document
     let mut document =
         Document::new().set("viewBox", (0, 0, total_width as i32, total_height as i32));
 
-    // Add CSS
     let style = Style::new(CHART_CSS);
     document = document.add(style);
 
-    // Background
     let background = Rectangle::new()
         .set("width", "100%")
         .set("height", "100%")
         .set("fill", "#fafafa");
     document = document.add(background);
 
-    // Generate each chart (laid out horizontally)
     for (i, benchmark) in benchmarks.iter().enumerate() {
         let x_offset = i as f64 * (chart_total_width + CHART_SPACING);
         let y_offset = 0.0;
@@ -442,7 +388,6 @@ pub fn generate_svg(benchmarks: &[BenchmarkData]) -> String {
         document = document.add(chart_group);
     }
 
-    // Add JavaScript at the end
     let script = Script::new(CHART_JS);
     document = document.add(script);
 

@@ -1,5 +1,3 @@
-# The cover shot of Ray Tracing in One Weekend: long lens, shallow focus.
-
 type = "image"
 
 [camera]

@@ -1,6 +1,3 @@
-# Raised and looking down at the glass sphere, where refraction bugs show up
-# as a dark or inverted center.
-
 type = "image"
 
 [camera]

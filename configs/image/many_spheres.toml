@@ -1,5 +1,3 @@
-# The same camera as three_spheres, so the two are directly comparable.
-
 type = "image"
 
 [camera]

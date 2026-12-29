@@ -1,11 +1,3 @@
-# The Cornell box with the tall box turned into a mirror.
-#
-# Same room as `cornell_box.toml`: 555 wide and deep, 785.7828 tall so its front
-# opening has the proportions of A1 paper in portrait, lit only by a panel in
-# the ceiling. The one change is the tall box, which is a polished metal rather
-# than white plaster, so the red and green walls, the light and the short box
-# all turn up reflected in its faces.
-
 background = [0.0, 0.0, 0.0]
 
 [materials.red]
@@ -20,8 +12,6 @@ color = [0.12, 0.45, 0.15]
 type = "lambertian"
 color = [0.73, 0.73, 0.73]
 
-# A near white metal with no fuzz, so reflections stay sharp and the box picks up
-# the colour of the walls rather than tinting them.
 [materials.mirror]
 type = "metal"
 color = [0.9, 0.9, 0.9]
@@ -79,10 +69,6 @@ corner = [343.0, 784.7828, 332.0]
 u = [-130.0, 0.0, 0.0]
 v = [0.0, 0.0, -105.0]
 
-# Turned 45 degrees rather than the usual 15. A mirror reflects whatever is
-# opposite it, and the room has no fourth wall, so faces pointed at the camera
-# mirror the black outside and read as holes. At 45 degrees both visible faces
-# point at a side wall instead, one green and one red.
 [[objects]]
 name = "tall box"
 type = "box"
