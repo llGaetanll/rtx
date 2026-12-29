@@ -134,7 +134,7 @@ with the label from the config.
 Run a specific benchmark:
 
 ```sh
-cargo run --release -- bench -s projects/two_spheres/scene.toml -c projects/two_spheres/bench.toml
+cargo run --release -- bench -s projects/vertex_cubes/scene.toml -c projects/vertex_cubes/bench.toml
 ```
 
 Run every benchmark listed in `bench.toml`, which is where a benchmark camera is

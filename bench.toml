@@ -3,13 +3,5 @@ scene = "projects/cornell_box/scene.toml"
 config = "projects/cornell_box/bench.toml"
 
 [[benchmark]]
-scene = "projects/many_spheres/scene.toml"
-config = "projects/many_spheres/bench.toml"
-
-[[benchmark]]
-scene = "projects/two_spheres/scene.toml"
-config = "projects/two_spheres/bench.toml"
-
-[[benchmark]]
 scene = "projects/vertex_cubes/scene.toml"
 config = "projects/vertex_cubes/bench.toml"

@@ -68,7 +68,7 @@ through is the `--scene` path, or its partner in `bench.toml`:
 
 ```toml
 type = "video"
-label = "two_spheres"
+label = "cornell_box"
 
 [camera]
 # A list is keyframes on a spline; a single value is held for the whole path.
@@ -109,7 +109,7 @@ Single JSONL file per benchmark run: `bench/results/<git-sha>/<datetime>-<label>
 
 **Line 1: Benchmark metadata**
 ```json
-{"version": 1, "timestamp": "2024-01-15T10:30:00Z", "git_sha": "abc123def456", "scene": "projects/two_spheres/scene.toml", "resolution": [800, 600], "gpu": {"name": "NVIDIA GeForce RTX 3080", "driver": "535.154.05", "backend": "Vulkan"}, "camera_path": {"duration_secs": 10.0, "position_points": [[5.0, 2.0, 5.0], ...], "look_at_points": [[0.0, 0.5, 0.0], ...]}}
+{"version": 1, "timestamp": "2024-01-15T10:30:00Z", "git_sha": "abc123def456", "scene": "projects/cornell_box/scene.toml", "resolution": [800, 600], "gpu": {"name": "NVIDIA GeForce RTX 3080", "driver": "535.154.05", "backend": "Vulkan"}, "camera_path": {"duration_secs": 10.0, "position_points": [[5.0, 2.0, 5.0], ...], "look_at_points": [[0.0, 0.5, 0.0], ...]}}
 ```
 
 **Lines 2+: Per-frame data**
