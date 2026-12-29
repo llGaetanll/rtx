@@ -18,4 +18,6 @@ pub use scaled_curve::*;
 pub use wavelength::*;
 pub use wavelengths::*;
 
+/// A quantity at each of the four wavelengths a path carries, such as light or the
+/// fraction of it a surface reflects.
 pub type Spectrum = rtx_prim::Vec4;

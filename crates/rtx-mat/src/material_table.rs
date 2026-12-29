@@ -79,6 +79,8 @@ pub struct MaterialTable<'a> {
     pub dielectrics: &'a [Dielectric],
     pub diffuse_lights: &'a [DiffuseLight],
     pub isotropics: &'a [Isotropic],
+
+    /// The kinds the scene uses, which must include that of every hit.
     pub kinds: KindSet,
 }
 

@@ -88,6 +88,8 @@ impl SceneData {
         MaterialInfo::metal((self.metals.len() - 1) as u32)
     }
 
+    /// Add a clear material with index of refraction `ior`. One with no `dispersion`
+    /// bends every wavelength alike.
     fn dielectric(&mut self, ior: f32, dispersion: f32) -> MaterialInfo {
         self.dielectrics.push(Dielectric::new(ior, dispersion));
 
@@ -106,6 +108,7 @@ impl SceneData {
         self.instances.push(instance);
     }
 
+    /// Add a triangle, and a matching light if its material emits.
     fn triangle(&mut self, a: Point3, b: Point3, c: Point3, material: MaterialInfo) {
         let mut instance = Instance::triangle(a, b, c, material);
 
@@ -126,6 +129,7 @@ impl SceneData {
         MaterialInfo::diffuse_light((self.diffuse_lights.len() - 1) as u32)
     }
 
+    /// Add a medium of a solid color, for a sphere or cube to be filled with.
     fn isotropic(&mut self, color: Color, density: f32) -> MaterialInfo {
         let tex = self.solid(ScaledCurve::reflectance(color));
         self.isotropics
@@ -160,6 +164,8 @@ enum MaterialDef {
     },
     Dielectric {
         ior: f32,
+
+        /// Cauchy's B coefficient, in square micrometers.
         #[serde(default)]
         dispersion: f32,
     },
@@ -168,6 +174,8 @@ enum MaterialDef {
     },
     Isotropic {
         color: [f32; 3],
+
+        /// Average number of scattering events per unit of distance.
         density: f32,
     },
 }
@@ -211,6 +219,9 @@ enum ObjectDef {
         #[serde(default)]
         translate: [f32; 3],
     },
+
+    /// A solid, which unlike a `Box` can be filled with a medium but cannot emit. It is
+    /// placed the same way.
     Cube {
         #[serde(default)]
         name: Option<String>,
@@ -226,7 +237,11 @@ enum ObjectDef {
         #[serde(default)]
         name: Option<String>,
         material: String,
+
+        /// A binary STL file, relative to the directory of the scene file.
         path: PathBuf,
+
+        /// Applied before `rotate_y` and `translate`, which work as they do for a `Box`.
         #[serde(default = "unscaled")]
         scale: f32,
         #[serde(default)]
@@ -321,8 +336,9 @@ pub fn toml_stems(dir: &str) -> Result<Vec<String>, Box<dyn Error>> {
     Ok(stems)
 }
 
-/// Build the scene a file describes. Fails on an unknown material, degenerate geometry,
-/// an emissive sphere or a scene with no objects.
+/// Build the scene a file describes, reading meshes relative to `dir`. Fails on an unknown
+/// material, degenerate geometry, a mesh that cannot be read, a scene with no objects, or
+/// a material that is out of range or that its object cannot have.
 fn build(file: &SceneFile, dir: &Path) -> Result<SceneData, Box<dyn Error>> {
     let mut scene = SceneData {
         background: ScaledCurve::emission(color(file.background)),

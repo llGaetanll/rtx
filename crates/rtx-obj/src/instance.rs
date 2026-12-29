@@ -29,7 +29,7 @@ pub struct Instance {
     /// Maps world space to the primitive's own space.
     pub inv_transform: Mat4,
 
-    /// The material of the surface.
+    /// The material of the surface, or of the medium inside it.
     pub material: MaterialInfo,
 
     /// Which primitive this is, from `primitive_kind`.
@@ -75,6 +75,8 @@ impl Instance {
         Self::new(primitive_kind::SPHERE, transform, material)
     }
 
+    /// A solid box between the corners `min` and `max`, with `xform` applied on top.
+    /// `max` must be greater than `min` on every axis.
     pub fn cube(min: Point3, max: Point3, xform: Mat4, material: MaterialInfo) -> Self {
         let transform = xform * Mat4::from_translation(min) * Mat4::from_scale(max - min);
         Self::new(primitive_kind::CUBE, transform, material)
@@ -136,6 +138,8 @@ impl Instance {
         Self::new(primitive_kind::QUAD, xform * basis, material)
     }
 
+    /// A triangle whose front is the side that sees `a`, `b` and `c` in
+    /// counterclockwise order.
     pub fn triangle(a: Point3, b: Point3, c: Point3, material: MaterialInfo) -> Self {
         let ab = b - a;
         let ac = c - a;
@@ -181,6 +185,8 @@ pub fn box_quads(a: Point3, b: Point3, xform: Mat4) -> [(Point3, Vec3, Vec3); 6]
     ]
 }
 
+/// Whether a ray hits the unit sphere at the origin within `t_int`. On a hit, `t` is
+/// set to the nearest one, and otherwise it is left alone.
 pub fn hit_unit_sphere(ray: &Ray, t_int: &Range<F>, t: &mut F) -> bool {
     let oc: Vec3 = -ray.orig();
 
@@ -208,6 +214,8 @@ pub fn hit_unit_sphere(ray: &Ray, t_int: &Range<F>, t: &mut F) -> bool {
     true
 }
 
+/// Fill in the outward normal and surface coordinates, in object space, at a point on
+/// the unit sphere. `u` runs around the Y axis and `v` from the bottom to the top.
 pub fn unit_sphere_surface(p: Point3, rec: &mut HitRecord) {
     let theta = (-p.y).acos();
     let phi = (-p.z).atan2(p.x) + PI;
@@ -217,6 +225,8 @@ pub fn unit_sphere_surface(p: Point3, rec: &mut HitRecord) {
     rec.norm = p;
 }
 
+/// Whether a ray hits the unit square in the XY plane, with corners at the origin and
+/// (1, 1, 0), within `t_int`. `t` is set on a hit and otherwise left alone.
 pub fn hit_unit_quad(ray: &Ray, t_int: &Range<F>, t: &mut F) -> bool {
     const EPSILON: F = 1e-8;
 
@@ -242,12 +252,16 @@ pub fn hit_unit_quad(ray: &Ray, t_int: &Range<F>, t: &mut F) -> bool {
     true
 }
 
+/// Fill in the normal and surface coordinates, in object space, at a point on the unit
+/// square.
 pub fn unit_quad_surface(p: Point3, rec: &mut HitRecord) {
     rec.u = p.x;
     rec.v = p.y;
     rec.norm = Vec3::Z;
 }
 
+/// Whether a ray hits the triangle with vertices at the origin, (1, 0, 0) and (0, 1, 0)
+/// within `t_int`. `t` is set on a hit and otherwise left alone.
 pub fn hit_unit_triangle(ray: &Ray, t_int: &Range<F>, t: &mut F) -> bool {
     const EPSILON: F = 1e-8;
 
@@ -270,12 +284,16 @@ pub fn hit_unit_triangle(ray: &Ray, t_int: &Range<F>, t: &mut F) -> bool {
     true
 }
 
+/// Fill in the normal and surface coordinates, in object space, at a point on the unit
+/// triangle. `u` and `v` are the weights of its second and third vertices.
 pub fn unit_triangle_surface(p: Point3, rec: &mut HitRecord) {
     rec.u = p.x;
     rec.v = p.y;
     rec.norm = Vec3::Z;
 }
 
+/// Whether a ray hits a side of the cube between the origin and (1, 1, 1) within
+/// `t_int`. On a hit, `t` is set to the nearest one, and otherwise it is left alone.
 pub fn hit_unit_cube(ray: &Ray, t_int: &Range<F>, t: &mut F) -> bool {
     let mut crossing = Range::default();
     if !cross_unit_cube(ray, &mut crossing) {
@@ -293,6 +311,8 @@ pub fn hit_unit_cube(ray: &Ray, t_int: &Range<F>, t: &mut F) -> bool {
     true
 }
 
+/// Fill in the outward normal and surface coordinates, in object space, at a point on
+/// the unit cube. The coordinates span each side separately.
 pub fn unit_cube_surface(p: Point3, rec: &mut HitRecord) {
     let from_center = p - Vec3::splat(0.5);
     let distance = from_center.abs();
@@ -312,6 +332,9 @@ pub fn unit_cube_surface(p: Point3, rec: &mut HitRecord) {
     }
 }
 
+/// Whether the line along a ray passes through the unit cube. If so, `crossing` is
+/// where it enters and leaves, either of which can be behind the ray's origin. If not,
+/// the contents of `crossing` are meaningless.
 pub fn cross_unit_cube(ray: &Ray, crossing: &mut Range<F>) -> bool {
     let inv_dir = Vec3::ONE / ray.dir();
     let t0 = -ray.orig() * inv_dir;
@@ -323,6 +346,8 @@ pub fn cross_unit_cube(ray: &Ray, crossing: &mut Range<F>) -> bool {
     crossing.start < crossing.end
 }
 
+/// Whether the line along a ray passes through the unit sphere, with `crossing` as in
+/// `cross_unit_cube`.
 pub fn cross_unit_sphere(ray: &Ray, crossing: &mut Range<F>) -> bool {
     let oc = -ray.orig();
 

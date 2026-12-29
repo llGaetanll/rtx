@@ -62,6 +62,8 @@ struct QueuedBenchmark {
 struct Session {
     gpu: GpuContext,
     gpu_info: GpuInfo,
+
+    /// Format of the target, needed to build a pipeline for each benchmark's scene.
     format: wgpu::TextureFormat,
     render_pipeline: wgpu::RenderPipeline,
     scene_buffers: SceneBuffers,

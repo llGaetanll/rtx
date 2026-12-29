@@ -4,16 +4,24 @@ use std::path::Path;
 
 use rtx_prim::Point3;
 
+/// Bytes before the first facet: 80 of free text, then the number of facets.
 const HEADER_LEN: usize = 84;
+
+/// Bytes in a facet: a normal, three vertices and two bytes of attributes.
 const FACET_LEN: usize = 50;
+
+/// Bytes in the normal that starts a facet.
 const NORMAL_LEN: usize = 12;
 
+/// Read the triangles of a binary STL file, with their vertices in the order stored. The
+/// normals in the file are ignored. Fails on a text STL file.
 pub fn load(path: &Path) -> Result<Vec<[Point3; 3]>, Box<dyn Error>> {
     let bytes = fs::read(path).map_err(|e| format!("Failed to read {}: {e}", path.display()))?;
 
     parse(&bytes).map_err(|e| format!("{}: {e}", path.display()).into())
 }
 
+/// Read the triangles from the contents of a binary STL file.
 fn parse(bytes: &[u8]) -> Result<Vec<[Point3; 3]>, Box<dyn Error>> {
     if bytes.len() < HEADER_LEN {
         return Err("too short to be a binary STL file".into());
@@ -33,6 +41,7 @@ fn parse(bytes: &[u8]) -> Result<Vec<[Point3; 3]>, Box<dyn Error>> {
     Ok(facets.chunks_exact(FACET_LEN).map(vertices).collect())
 }
 
+/// The three vertices of a facet.
 fn vertices(facet: &[u8]) -> [Point3; 3] {
     let float = |i: usize| {
         let at = NORMAL_LEN + 4 * i;

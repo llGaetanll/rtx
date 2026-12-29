@@ -43,6 +43,8 @@ pub struct ShaderConstants {
     /// independent noise.
     pub seed: u32,
 
+    /// Light seen by a ray that escapes the scene, as the array form of a
+    /// `ScaledCurve`: three coefficients and a scale.
     pub background: [f32; 4],
 
     /// Number of real entries in the light buffer, which holds one zeroed placeholder

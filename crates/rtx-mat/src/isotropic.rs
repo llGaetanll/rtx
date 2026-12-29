@@ -14,11 +14,18 @@ use rtx_tex::TextureTable;
 use crate::HitRecord;
 use crate::Material;
 
+/// A medium of constant density, such as smoke or fog, that scatters light equally in
+/// every direction. It fills a solid primitive rather than covering its surface.
 #[derive(Clone, Copy, Default, Pod, Zeroable)]
 #[repr(C)]
 pub struct Isotropic {
+    /// The fraction of light kept at each scattering event.
     tex: TextureInfo,
+
+    /// Average number of scattering events per unit of distance.
     density: F,
+
+    /// Fills the type out to 16 bytes.
     _pad: F,
 }
 

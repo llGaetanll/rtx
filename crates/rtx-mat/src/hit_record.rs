@@ -8,7 +8,7 @@ use crate::MaterialInfo;
 /// The value of `HitRecord::light_index` for a surface that is not a light.
 pub const NOT_A_LIGHT: u32 = u32::MAX;
 
-/// Where and how a ray hit a surface.
+/// Where and how a ray hit a surface, or scattered inside a medium.
 #[derive(Clone)]
 #[repr(C)]
 pub struct HitRecord {
@@ -18,7 +18,7 @@ pub struct HitRecord {
     /// The unit surface normal there, facing against the ray.
     pub norm: Vec3,
 
-    /// The material of the surface.
+    /// The material of the surface or medium.
     pub mat: MaterialInfo,
 
     /// The ray parameter at the hit.
@@ -36,6 +36,8 @@ pub struct HitRecord {
     /// Index into the light buffer, or `NOT_A_LIGHT`.
     pub light_index: u32,
 
+    /// Whether the ray scattered inside a medium rather than hitting a surface. `norm`
+    /// and `front_face` are then not meaningful.
     pub medium: bool,
 }
 

@@ -29,9 +29,10 @@ use crate::unit_quad_surface;
 use crate::unit_sphere_surface;
 use crate::unit_triangle_surface;
 
+/// Stands for no instance having been hit.
 const NONE: usize = u32::MAX as usize;
 
-/// The surfaces of a scene and the hierarchy used to search them.
+/// The surfaces and media of a scene and the hierarchy used to search them.
 #[derive(Default)]
 pub struct Scene<'a> {
     pub instances: &'a [Instance],
@@ -39,12 +40,18 @@ pub struct Scene<'a> {
     /// The hierarchy over `instances`, as returned by `bvh::build`.
     pub nodes: &'a [BvhNode],
 
+    /// The materials of the media among `instances`.
     pub isotropics: &'a [Isotropic],
+
+    /// The kinds of primitive in `instances`, all of which must be included.
     pub primitives: KindSet,
+
+    /// The kinds of material in `instances`, used to tell media from surfaces.
     pub materials: KindSet,
 }
 
 impl<'a> Scene<'a> {
+    /// A scene without media that can hold any kind of primitive.
     pub fn new(instances: &'a [Instance], nodes: &'a [BvhNode]) -> Self {
         Self {
             instances,
@@ -53,11 +60,15 @@ impl<'a> Scene<'a> {
         }
     }
 
+    /// Whether an instance is filled with a medium rather than being a surface.
     fn is_medium(&self, inst: &Instance) -> bool {
         self.materials
             .admits(material_kind::ISOTROPIC, inst.material.kind)
     }
 
+    /// Whether a ray hits the instance at `index` within `t_int`, or scatters inside it
+    /// if it is a medium, which is random. `t` is set on a hit and otherwise left
+    /// alone.
     fn hit_instance(
         &self,
         state: &mut RandState,
@@ -89,6 +100,8 @@ impl<'a> Scene<'a> {
         }
     }
 
+    /// Whether the line along an object space ray passes through a solid instance,
+    /// entering and leaving at `crossing`. False for primitives with no inside.
     fn cross_instance(&self, inst: &Instance, ray: &Ray, crossing: &mut Range<F>) -> bool {
         if self.primitives.admits(primitive_kind::SPHERE, inst.kind) {
             cross_unit_sphere(ray, crossing)
@@ -99,6 +112,12 @@ impl<'a> Scene<'a> {
         }
     }
 
+    /// Whether a ray scatters inside a medium within `t_int`. If so, `t` is set to
+    /// where.
+    ///
+    /// `ray` is in world space and `crossing` is where it enters and leaves the medium.
+    /// The distance it travels before scattering is drawn at random, so a ray gets
+    /// through with the probability that light does.
     fn scatters_within(
         &self,
         state: &mut RandState,
@@ -126,6 +145,8 @@ impl<'a> Scene<'a> {
         true
     }
 
+    /// Fill in `rec` for a ray that hit the instance at `index` at `t`. Called once
+    /// per ray, for the nearest hit only.
     fn surface(&self, index: usize, ray: &Ray, t: F, rec: &mut HitRecord) {
         let inst = &self.instances[index];
 
@@ -160,6 +181,8 @@ impl<'a> Scene<'a> {
 
     /// Whether anything lies along the ray within `range`. Cheaper than `hit`, since it
     /// stops at the first thing found.
+    ///
+    /// A medium blocks the ray at random, with the probability that light is lost in it.
     pub fn occluded(&self, state: &mut RandState, ray: &Ray, range: &Range<F>) -> bool {
         let inv_dir = bvh::inv_dir(ray.dir());
         let orig = ray.orig();

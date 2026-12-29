@@ -1,8 +1,12 @@
+/// Words before the first instruction of a module.
 const HEADER_WORDS: usize = 5;
 const OP_SPEC_CONSTANT: u32 = 50;
 const OP_DECORATE: u32 = 71;
 const DECORATION_SPEC_ID: u32 = 1;
 
+/// Change the default value of a 32 bit specialization constant in a SPIR-V module.
+/// `spec_id` is the id it is decorated with. Returns whether the module has it, and
+/// changes nothing if not.
 pub fn set_spec_constant(words: &mut [u32], spec_id: u32, value: u32) -> bool {
     let mut target = None;
     let mut at = HEADER_WORDS;

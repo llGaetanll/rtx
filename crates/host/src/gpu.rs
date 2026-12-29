@@ -28,6 +28,7 @@ pub struct AccumulatedRender<'a> {
 /// The shader entry point that traces a scene.
 pub const FRAGMENT_ENTRY: &str = "trace_fs";
 
+/// SPIR-V of the shader crate, with its specialization constants at their defaults.
 const SHADER: &[u8] = include_bytes!(env!("shader.spv"));
 
 /// Number of storage buffers a scene is bound as.
@@ -38,6 +39,8 @@ pub struct GpuContext {
     pub adapter: wgpu::Adapter,
     pub device: wgpu::Device,
     pub queue: wgpu::Queue,
+
+    /// The shader as compiled, for everything except tracing.
     pub shader_module: wgpu::ShaderModule,
     pub scene_layout: wgpu::BindGroupLayout,
 }
@@ -45,6 +48,8 @@ pub struct GpuContext {
 /// A scene uploaded to the GPU.
 pub struct SceneBuffers {
     pub bind_group: wgpu::BindGroup,
+
+    /// What a pipeline has to be specialized for to draw the scene.
     pub specialization: Specialization,
 
     /// Keeps the buffers behind `bind_group` alive.
@@ -70,6 +75,8 @@ fn storage_buffer<T: bytemuck::Pod + bytemuck::Zeroable>(
     })
 }
 
+/// Load SPIR-V built from `SHADER`, unchanged by wgpu if the device supports that. It is
+/// then not validated either.
 fn create_module(device: &wgpu::Device, source: Cow<'_, [u32]>) -> wgpu::ShaderModule {
     let label = Some("shader");
 
@@ -255,6 +262,7 @@ impl GpuContext {
         }
     }
 
+    /// The shader specialized for the kinds of primitive and material in a scene.
     fn trace_module(&self, specialization: Specialization) -> wgpu::ShaderModule {
         let mut words = wgpu::util::make_spirv_raw(SHADER).into_owned();
         specialization.apply(&mut words);
@@ -264,7 +272,7 @@ impl GpuContext {
     }
 
     /// A pipeline that traces a scene into a target of the given format, replacing what is
-    /// there.
+    /// there. Every kind the scene uses must be in `specialization`.
     pub fn create_pipeline(
         &self,
         format: wgpu::TextureFormat,
@@ -274,7 +282,8 @@ impl GpuContext {
     }
 
     /// A pipeline that traces a scene into a target of the given format, combining with
-    /// what is there according to `blend`.
+    /// what is there according to `blend`. Every kind the scene uses must be in
+    /// `specialization`.
     pub fn create_pipeline_with_blend(
         &self,
         format: wgpu::TextureFormat,
@@ -562,7 +571,8 @@ pub struct Accumulator {
 }
 
 impl Accumulator {
-    /// An accumulator sized for the tiles of `tiling`, starting at the first.
+    /// An accumulator sized for the tiles of `tiling`, starting at the first. Every
+    /// kind the scenes drawn into it use must be in `specialization`.
     pub fn tiled(
         gpu: &GpuContext,
         tiling: &Tiling,

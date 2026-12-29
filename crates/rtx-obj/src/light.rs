@@ -80,6 +80,8 @@ impl Light {
         }
     }
 
+    /// A triangle light, emitting from the side that sees `a`, `b` and `c` in
+    /// counterclockwise order.
     pub fn triangle(a: Point3, b: Point3, c: Point3, material: MaterialInfo) -> Self {
         let ab = b - a;
         let ac = c - a;
@@ -250,6 +252,7 @@ fn quad_pdf(light: &Light, _from: Point3, dir: Vec3, dist: F) -> F {
     dist * dist / (cos_light * light.area)
 }
 
+/// A uniformly chosen point on a triangle light, as seen from `from`.
 fn triangle_sample(light: &Light, state: &mut RandState, from: Point3) -> LightSample {
     let mut u = rand::rand_f(state);
     let mut v = rand::rand_f(state);
@@ -278,6 +281,8 @@ fn triangle_sample(light: &Light, state: &mut RandState, from: Point3) -> LightS
     }
 }
 
+/// The density `triangle_sample` has for picking `dir`, which reaches the light at
+/// distance `dist`. Zero from behind the light or at a grazing angle.
 fn triangle_pdf(light: &Light, dir: Vec3, dist: F) -> F {
     let cos_light = light.norm().dot(-dir);
 

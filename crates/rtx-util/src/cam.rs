@@ -65,6 +65,8 @@ fn power_heuristic(pdf: F, other: F) -> F {
     if a + b <= 0. { 0. } else { a / (a + b) }
 }
 
+/// The density per unit solid angle with which a matte surface or a medium scatters
+/// light towards the unit vector `dir`.
 fn scatter_pdf(rec: &HitRecord, dir: Vec3) -> F {
     if rec.medium {
         1. / (4. * PI)
@@ -231,10 +233,11 @@ impl Camera {
     }
 
     /// The light arriving along a ray, estimated by following one random path that starts
-    /// at bounce `depth`.
+    /// at bounce `depth`. The path carries light at four wavelengths, and the result is the
+    /// linear RGB they contribute.
     ///
-    /// Lights are found both by aiming at them from matte surfaces and by bouncing into
-    /// them, with the two weighted so that neither is counted twice.
+    /// Lights are found both by aiming at them from matte surfaces and media and by
+    /// bouncing into them, with the two weighted so that neither is counted twice.
     #[allow(clippy::too_many_arguments)]
     pub fn ray_color(
         &self,
@@ -342,6 +345,11 @@ impl Camera {
         observer.color(&wavelengths, accumulated)
     }
 
+    /// The light arriving straight from one randomly sampled light that a matte surface
+    /// or medium scatters back along the ray that hit it.
+    ///
+    /// `albedo` is the fraction of light it scatters and `came_from` the length of that
+    /// ray. Only valid for materials that scatter as `scatter_pdf` describes.
     #[allow(clippy::too_many_arguments)]
     fn direct_light(
         state: &mut RandState,

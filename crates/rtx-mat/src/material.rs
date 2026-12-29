@@ -6,10 +6,13 @@ use rtx_tex::TextureTable;
 
 use crate::HitRecord;
 
-/// How a surface responds to light.
+/// How a surface or medium responds to light.
 pub trait Material {
     /// Whether the incoming ray bounces. When it does, `scattered` is the outgoing ray
-    /// and `attenuation` the fraction of light each channel keeps.
+    /// and `attenuation` the factor to multiply the light at each wavelength by.
+    ///
+    /// A material that sends each wavelength a different way isolates one of
+    /// `wavelengths`, which `attenuation` accounts for.
     #[allow(clippy::too_many_arguments)]
     fn scatter(
         &self,

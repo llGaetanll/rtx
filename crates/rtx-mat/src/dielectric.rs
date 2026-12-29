@@ -13,13 +13,18 @@ use spirv_std::num_traits::Float;
 use crate::HitRecord;
 use crate::Material;
 
+/// Wavelength at which `Dielectric::r` is given, in micrometers.
 const REFERENCE: F = 0.5876;
 
 /// A clear material, such as glass, that reflects or refracts without tinting.
 #[derive(Clone, Copy, Default, Pod, Zeroable)]
 #[repr(C)]
 pub struct Dielectric {
+    /// Index of refraction at `REFERENCE`, relative to the surrounding medium.
     r: F,
+
+    /// How much the index varies with wavelength: Cauchy's B coefficient, in square
+    /// micrometers. Unless it is zero, a path that scatters keeps only one wavelength.
     dispersion: F,
 }
 
@@ -28,6 +33,7 @@ impl Dielectric {
         Self { r, dispersion }
     }
 
+    /// Index of refraction at a wavelength, by Cauchy's equation.
     fn index_at(&self, micrometers: F) -> F {
         self.r + self.dispersion * (1. / (micrometers * micrometers) - 1. / (REFERENCE * REFERENCE))
     }

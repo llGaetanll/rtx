@@ -8,6 +8,7 @@ use crate::HitRecord;
 /// Something a ray can be tested against.
 pub trait Hit {
     /// Whether the ray hits within `t_int`. On a hit, `rec` describes the closest one.
+    /// Random for a ray that crosses a medium, which it may scatter in or pass through.
     fn hit(
         &self,
         state: &mut RandState,

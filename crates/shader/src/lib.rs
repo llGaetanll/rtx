@@ -86,6 +86,9 @@ pub fn main_vs(#[spirv(vertex_index)] vert_id: i32, #[spirv(position)] out_pos: 
 }
 
 /// Traces one pixel of the scene.
+///
+/// `primitives` and `materials` are the bits of the `KindSet`s the scene uses. The host
+/// writes them into the compiled module, and by default they include every kind.
 #[spirv(fragment)]
 #[allow(clippy::too_many_arguments)]
 pub fn trace_fs(

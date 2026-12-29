@@ -3,9 +3,14 @@ use rtx_prim::KindSet;
 use crate::scene_data::SceneData;
 use crate::spirv::set_spec_constant;
 
+/// Id of the `primitives` specialization constant of `trace_fs`.
 const PRIMITIVES_ID: u32 = 0;
+
+/// Id of the `materials` specialization constant of `trace_fs`.
 const MATERIALS_ID: u32 = 1;
 
+/// The kinds of primitive and material the shader is compiled for. The driver leaves out
+/// the code for all others.
 #[derive(Clone, Copy, Debug)]
 pub struct Specialization {
     pub primitives: KindSet,
@@ -13,6 +18,7 @@ pub struct Specialization {
 }
 
 impl Specialization {
+    /// The kinds that a scene's instances use.
     pub fn of(scene: &SceneData) -> Self {
         let empty = KindSet::from_bits(0);
         let instances = &scene.instances;
@@ -25,6 +31,11 @@ impl Specialization {
         }
     }
 
+    /// Write the kinds into the specialization constants of the shader's SPIR-V. Panics
+    /// if it does not have them.
+    ///
+    /// The words are changed directly because wgpu ignores specialization constants for
+    /// shaders passed through as raw SPIR-V.
     pub fn apply(&self, words: &mut [u32]) {
         for (id, kinds) in [
             (PRIMITIVES_ID, self.primitives),

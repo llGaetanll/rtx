@@ -6,12 +6,22 @@ use crate::curve::CENTER;
 use crate::curve::HALF_WIDTH;
 use crate::wavelengths;
 
+/// The fit uses one in this many entries of the wavelength table.
 const STRIDE: usize = 8;
+
+/// Steps after which a fit settles for the best it has found.
 const MAX_ITERATIONS: usize = 200;
+
+/// Distance in RGB at which a fit is close enough to stop.
 const TOLERANCE: f64 = 1e-5;
+
+/// Closest a fitted channel gets to zero or one, which a curve only reaches with
+/// infinite coefficients.
 const DARKEST: f64 = 1e-5;
 
 impl Curve {
+    /// The curve that is seen as `color` under daylight. Channels are clamped to
+    /// between zero and one.
     pub fn fit(color: Color) -> Self {
         let target = color
             .to_array()
@@ -24,6 +34,8 @@ impl Curve {
     }
 }
 
+/// The coefficients of a curve seen as `target`, found with the Levenberg-Marquardt
+/// algorithm starting from `at`.
 fn descend(mut at: [f64; 3], target: [f64; 3]) -> [f64; 3] {
     let samples = samples();
     let mut damping = 1e-3;
@@ -55,11 +67,16 @@ fn descend(mut at: [f64; 3], target: [f64; 3]) -> [f64; 3] {
     at
 }
 
+/// A wavelength the fit is evaluated at.
 struct Sample {
+    /// The wavelength as the quadratic takes it: offset by `CENTER`, over `HALF_WIDTH`.
     l: f64,
+
+    /// The RGB it contributes. Each channel sums to one over all samples.
     rgb: [f64; 3],
 }
 
+/// An evenly spaced subset of the wavelength table.
 fn samples() -> Vec<Sample> {
     let picked: Vec<_> = wavelengths()
         .iter()
@@ -77,12 +94,20 @@ fn samples() -> Vec<Sample> {
         .collect()
 }
 
+/// How close a set of coefficients comes to the target color.
 struct Evaluation {
+    /// The color of the curve minus the target.
     residual: [f64; 3],
+
+    /// The derivative of each channel, by row, with respect to each coefficient, by
+    /// column.
     jacobian: [[f64; 3]; 3],
+
+    /// Squared length of `residual`.
     error: f64,
 }
 
+/// Compare the color of the curve with coefficients `a`, `b` and `c` to `target`.
 fn evaluate(samples: &[Sample], [a, b, c]: [f64; 3], target: [f64; 3]) -> Evaluation {
     let mut residual = target.map(|t| -t);
     let mut jacobian = [[0.; 3]; 3];
@@ -109,6 +134,8 @@ fn evaluate(samples: &[Sample], [a, b, c]: [f64; 3], target: [f64; 3]) -> Evalua
 }
 
 impl Evaluation {
+    /// The step to subtract from the coefficients. More damping makes it shorter and
+    /// closer to gradient descent. `None` if the equations have no single solution.
     fn step(&self, damping: f64) -> Option<[f64; 3]> {
         let j = &self.jacobian;
         let mut normal = [[0.; 3]; 3];
@@ -126,6 +153,7 @@ impl Evaluation {
     }
 }
 
+/// The `x` for which `m * x = v`, or `None` if `m` is singular.
 fn solve(m: [[f64; 3]; 3], v: [f64; 3]) -> Option<[f64; 3]> {
     let determinant = |m: [[f64; 3]; 3]| {
         m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])

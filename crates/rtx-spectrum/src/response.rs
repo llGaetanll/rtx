@@ -5,10 +5,16 @@ use rtx_prim::F;
 use crate::WAVELENGTH_COUNT;
 use crate::Wavelength;
 
+/// Shortest wavelength considered, in nanometers.
 const START: f64 = 380.;
+
+/// Longest wavelength considered, in nanometers.
 const END: f64 = 780.;
+
+/// Number of slices the range is divided into to build the table.
 const STEPS: usize = 4000;
 
+/// Relative power of D65 daylight, every 10 nanometers from `START` to `END`.
 const D65: [f64; 41] = [
     49.9755, 54.6482, 82.7549, 91.486, 93.4318, 86.6823, 104.865, 117.008, 117.812, 114.861,
     115.923, 108.811, 109.354, 107.802, 104.79, 107.689, 104.405, 104.046, 100., 96.3342, 95.788,
@@ -16,18 +22,26 @@ const D65: [f64; 41] = [
     69.7213, 71.6091, 74.349, 61.604, 69.8856, 75.087, 63.5927, 46.4182, 66.8054, 63.3828,
 ];
 
+/// Matrix from CIE XYZ to linear sRGB.
 const XYZ_TO_RGB: [[f64; 3]; 3] = [
     [3.2404542, -1.5371385, -0.4985314],
     [-0.969266, 1.8760108, 0.041556],
     [0.0556434, -0.2040259, 1.0572252],
 ];
 
+/// The table of wavelengths that paths pick from, shortest first and built on first
+/// use.
+///
+/// Wavelengths the eye responds to more under daylight are closer together, so picking
+/// an entry uniformly favors them. The RGB of the entries averages to exactly white.
 pub fn wavelengths() -> &'static [Wavelength] {
     static TABLE: OnceLock<Vec<Wavelength>> = OnceLock::new();
 
     TABLE.get_or_init(build)
 }
 
+/// Pick `WAVELENGTH_COUNT` wavelengths with a density proportional to the size of their
+/// response, each weighted by the response over that density.
 fn build() -> Vec<Wavelength> {
     let width = (END - START) / STEPS as f64;
     let nanometers = |i: usize| START + (i as f64 + 0.5) * width;
@@ -67,6 +81,8 @@ fn build() -> Vec<Wavelength> {
         .collect()
 }
 
+/// The linear RGB that a wavelength of daylight contributes, up to a constant factor.
+/// Channels can be negative, since a pure wavelength is outside what RGB can show.
 fn response(nanometers: f64) -> [f64; 3] {
     let xyz = observer(nanometers);
     let light = daylight(nanometers);
@@ -74,6 +90,7 @@ fn response(nanometers: f64) -> [f64; 3] {
     XYZ_TO_RGB.map(|row| light * row.iter().zip(xyz).map(|(m, c)| m * c).sum::<f64>())
 }
 
+/// The power of daylight at a wavelength, interpolated from `D65`.
 fn daylight(nanometers: f64) -> f64 {
     let at = (nanometers - START) / 10.;
     let i = (at as usize).min(D65.len() - 2);
@@ -81,8 +98,10 @@ fn daylight(nanometers: f64) -> f64 {
     D65[i] + (D65[i + 1] - D65[i]) * (at - i as f64)
 }
 
-// See "Simple Analytic Approximations to the CIE XYZ Color Matching Functions" by Wyman,
-// Sloan and Shirley.
+/// The CIE 1931 XYZ response of the eye to a wavelength, as a sum of Gaussian lobes.
+///
+/// See "Simple Analytic Approximations to the CIE XYZ Color Matching Functions" by Wyman,
+/// Sloan and Shirley.
 fn observer(nanometers: f64) -> [f64; 3] {
     let lobe = |center: f64, below: f64, above: f64| {
         let width = if nanometers < center { below } else { above };
