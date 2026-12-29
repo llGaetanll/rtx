@@ -17,6 +17,7 @@ mod scene_data;
 mod specialization;
 mod spirv;
 mod stats;
+mod stl;
 mod window_surface;
 
 use cli::Cli;

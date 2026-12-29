@@ -2,7 +2,6 @@ use std::collections::BTreeMap;
 use std::error::Error;
 use std::fs;
 use std::path::Path;
-#[cfg(test)]
 use std::path::PathBuf;
 
 use rtx_mat::Dielectric;
@@ -22,6 +21,8 @@ use rtx_prim::Vec3;
 use rtx_tex::SolidTexture;
 use rtx_tex::TextureInfo;
 use serde::Deserialize;
+
+use crate::stl;
 
 /// The parts of a scene the shader reads as push constants.
 #[derive(Clone, Copy, Default)]
@@ -184,6 +185,22 @@ enum ObjectDef {
         #[serde(default)]
         translate: [f32; 3],
     },
+    Mesh {
+        #[serde(default)]
+        name: Option<String>,
+        material: String,
+        path: PathBuf,
+        #[serde(default = "unscaled")]
+        scale: f32,
+        #[serde(default)]
+        rotate_y: f32,
+        #[serde(default)]
+        translate: [f32; 3],
+    },
+}
+
+fn unscaled() -> f32 {
+    1.0
 }
 
 impl ObjectDef {
@@ -193,7 +210,8 @@ impl ObjectDef {
             Self::Sphere { material, .. }
             | Self::Quad { material, .. }
             | Self::Triangle { material, .. }
-            | Self::Box { material, .. } => material,
+            | Self::Box { material, .. }
+            | Self::Mesh { material, .. } => material,
         }
     }
 
@@ -204,6 +222,7 @@ impl ObjectDef {
             Self::Quad { name, .. } => ("quad", name),
             Self::Triangle { name, .. } => ("triangle", name),
             Self::Box { name, .. } => ("box", name),
+            Self::Mesh { name, .. } => ("mesh", name),
         };
 
         match name {
@@ -232,7 +251,9 @@ pub fn load(path: &Path) -> Result<SceneData, Box<dyn Error>> {
     let file: SceneFile = toml::from_str(&contents)
         .map_err(|e| format!("Failed to parse {}: {}", path.display(), e))?;
 
-    build(&file).map_err(|e| format!("Scene {}: {}", path.display(), e).into())
+    let dir = path.parent().unwrap_or(Path::new(""));
+
+    build(&file, dir).map_err(|e| format!("Scene {}: {}", path.display(), e).into())
 }
 
 /// A scene's name: its file name without the extension.
@@ -263,7 +284,7 @@ pub fn toml_stems(dir: &str) -> Result<Vec<String>, Box<dyn Error>> {
 
 /// Build the scene a file describes. Fails on an unknown material, degenerate geometry,
 /// an emissive sphere or a scene with no objects.
-fn build(file: &SceneFile) -> Result<SceneData, Box<dyn Error>> {
+fn build(file: &SceneFile, dir: &Path) -> Result<SceneData, Box<dyn Error>> {
     let mut scene = SceneData {
         background: file.background,
         ..Default::default()
@@ -351,6 +372,40 @@ fn build(file: &SceneFile) -> Result<SceneData, Box<dyn Error>> {
                     scene.quad(q, u, v, material);
                 }
             }
+            ObjectDef::Mesh {
+                ref path,
+                scale,
+                rotate_y,
+                translate,
+                ..
+            } => {
+                if scale <= 0.0 {
+                    return Err(format!("{} needs a positive scale", object.label(index)).into());
+                }
+                let triangles = stl::load(&dir.join(path))
+                    .map_err(|e| format!("{}: {e}", object.label(index)))?;
+                let transform = Mat4::from_translation(vector(translate))
+                    * Mat4::from_rotation_y(rotate_y.to_radians())
+                    * Mat4::from_scale(Vec3::splat(scale));
+
+                let before = scene.instances.len();
+                for triangle in &triangles {
+                    let [a, b, c] = triangle.map(|p| transform.transform_point3(p));
+                    if (b - a).cross(c - a).length_squared() > 0.0 {
+                        scene.triangle(a, b, c, material);
+                    }
+                }
+
+                let added = scene.instances.len() - before;
+                if added == 0 {
+                    return Err(format!("{} has no surface", object.label(index)).into());
+                }
+                log::debug!(
+                    "{}: {added} triangles, {} skipped for having no surface",
+                    object.label(index),
+                    triangles.len() - added
+                );
+            }
         }
     }
 
@@ -416,7 +471,7 @@ mod tests {
     }
 
     fn parse(source: &str) -> Result<SceneData, Box<dyn Error>> {
-        build(&toml::from_str(source)?)
+        build(&toml::from_str(source)?, Path::new(SCENES))
     }
 
     const ONE_SPHERE: &str = r#"
@@ -505,6 +560,44 @@ mod tests {
         let source = ONE_TRIANGLE.replace("[0.0, 3.0, 0.0]", "[4.0, 0.0, 0.0]");
 
         assert!(parse(&source).is_err());
+    }
+
+    const ONE_MESH: &str = r#"
+        background = [0.0, 0.0, 0.0]
+        [materials.clay]
+        type = "lambertian"
+        color = [1.0, 1.0, 1.0]
+        [[objects]]
+        type = "mesh"
+        material = "clay"
+        path = "../meshes/teapot.stl"
+        scale = 2.0
+        rotate_y = 90.0
+        translate = [10.0, 0.0, 0.0]
+    "#;
+
+    #[test]
+    fn a_mesh_is_scaled_then_rotated_then_moved() {
+        let scene = parse(ONE_MESH).unwrap();
+        let root = &scene.bvh[0];
+
+        let expected_min = [10.0 - 2.0 * 2.901455, -2.0 * 0.709896, -2.0 * 1.45];
+        let expected_max = [10.0 - 2.0 * 1.098545, 2.0 * 0.709896, 2.0 * 1.45];
+
+        for axis in 0..3 {
+            assert!((root.min[axis] - expected_min[axis]).abs() < 1e-3);
+            assert!((root.max[axis] - expected_max[axis]).abs() < 1e-3);
+        }
+    }
+
+    #[test]
+    fn a_missing_mesh_names_the_file() {
+        let error = match parse(&ONE_MESH.replace("teapot", "kettle")) {
+            Ok(_) => panic!("a mesh with no file was accepted"),
+            Err(e) => e.to_string(),
+        };
+
+        assert!(error.contains("kettle.stl"), "{error}");
     }
 
     #[test]

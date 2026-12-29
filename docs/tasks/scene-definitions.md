@@ -112,12 +112,17 @@ on an object is documentation; nothing looks it up.
 | `quad` | `corner`, `u`, `v` |
 | `triangle` | `vertices`, a list of three points |
 | `box` | `min`, `max`, optional `rotate_y` (degrees), optional `translate` |
+| `mesh` | `path` to a binary STL file, optional `scale`, `rotate_y`, `translate` |
 
 A quad is a corner and the two edge vectors leading away from it, so it is any
 parallelogram rather than only an axis aligned rectangle; the order of `u` and
 `v` decides which way it faces. A triangle faces whoever sees its vertices in
 counterclockwise order. A box expands to six quads, with `rotate_y`
 applied first about the origin and `translate` afterwards.
+
+A mesh `path` is relative to the scene file. The mesh is scaled, then rotated,
+then moved, and becomes one triangle instance per facet. Facets with no area are
+skipped, and the normals in the file are ignored in favor of the winding.
 
 ## Config Format
 
