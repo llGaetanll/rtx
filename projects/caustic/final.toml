@@ -1,0 +1,18 @@
+type = "image"
+label = "caustic"
+
+[camera]
+position = [1.3, 4.6, 12.0]
+look_at = [0.75, 1.65, 0.0]
+vup = [0.0, 1.0, 0.0]
+fov = 26.0
+defocus_angle = 0.0
+focus_dist = 13.0
+
+[quality]
+samples = 40000
+bounces = 24
+
+[output]
+width = 1600
+height = 900

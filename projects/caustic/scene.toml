@@ -1,0 +1,97 @@
+background = [0.0, 0.0, 0.0]
+
+[materials.floor]
+type = "lambertian"
+color = [0.55, 0.55, 0.55]
+
+[materials.wall]
+type = "lambertian"
+color = [0.3, 0.3, 0.32]
+
+[materials.black]
+type = "lambertian"
+color = [0.0, 0.0, 0.0]
+
+[materials.glass]
+type = "dielectric"
+ior = 1.55
+dispersion = 0.045
+
+[materials.fog]
+type = "isotropic"
+color = [0.95, 0.95, 0.95]
+density = 0.06
+
+[materials.light]
+type = "diffuse_light"
+color = [230.0, 230.0, 230.0]
+
+[[objects]]
+name = "floor"
+type = "quad"
+material = "floor"
+corner = [-12.0, 0.0, 8.0]
+u = [24.0, 0.0, 0.0]
+v = [0.0, 0.0, -12.0]
+
+[[objects]]
+name = "back wall"
+type = "quad"
+material = "wall"
+corner = [-12.0, 0.0, -4.0]
+u = [24.0, 0.0, 0.0]
+v = [0.0, 14.0, 0.0]
+
+[[objects]]
+name = "spotlight"
+type = "quad"
+material = "light"
+corner = [-4.7824, 7.4467, -0.6]
+u = [0.9456, 0.7388, 0.0]
+v = [0.0, 0.0, 1.2]
+
+[[objects]]
+name = "spotlight lower side"
+type = "quad"
+material = "black"
+corner = [-5.0496, 7.3014, -0.9]
+u = [2.4626, -3.152, 0.0]
+v = [0.0, 0.0, 1.8]
+
+[[objects]]
+name = "spotlight upper side"
+type = "quad"
+material = "black"
+corner = [-3.6312, 8.4096, -0.9]
+u = [2.4626, -3.152, 0.0]
+v = [0.0, 0.0, 1.8]
+
+[[objects]]
+name = "spotlight far side"
+type = "quad"
+material = "black"
+corner = [-5.0496, 7.3014, -0.9]
+u = [2.4626, -3.152, 0.0]
+v = [1.4184, 1.1082, 0.0]
+
+[[objects]]
+name = "spotlight near side"
+type = "quad"
+material = "black"
+corner = [-5.0496, 7.3014, 0.9]
+u = [2.4626, -3.152, 0.0]
+v = [1.4184, 1.1082, 0.0]
+
+[[objects]]
+name = "ball"
+type = "sphere"
+material = "glass"
+center = [0.0, 2.3, 0.0]
+radius = 1.0
+
+[[objects]]
+name = "fog"
+type = "cube"
+material = "fog"
+min = [-9.0, 0.001, -3.99]
+max = [9.0, 9.0, 4.0]
